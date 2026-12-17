@@ -38,7 +38,7 @@
   td.empuje { color:#1d4f91; } td.succion { color:#9a3412; }
   .casillas { display:flex; gap:14px; padding-top:6px; } .casillas label { display:inline; font-weight:normal; }
   .etiqueta { display:block; font-size:13px; font-weight:600; }
-  .mapa-caja { margin:10px 0 4px; } #mapa { width:100%; max-width:640px; height:auto; border:1px solid var(--linea); border-radius:6px; cursor:crosshair; display:block; }
+  .mapa-caja { margin:10px 0 4px; } .mapa-caja .botones-chicos { margin-top:6px; } #mapa { width:100%; max-width:640px; height:auto; border:1px solid var(--linea); border-radius:6px; cursor:crosshair; display:block; }
   #mapa-leyenda { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--suave); margin-top:6px; }
   #mapa-leyenda i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   details { border:1px solid var(--linea); border-radius:8px; padding:8px 14px; margin-top:12px; }
@@ -48,10 +48,28 @@
   .botones { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 4px; }
   .botones button { font:inherit; padding:9px 16px; border-radius:6px; border:1px solid var(--acento); background:var(--acento); color:#fff; cursor:pointer; }
   .botones button:disabled { opacity:.45; cursor:default; }
+  .barra-proyecto { padding-top:14px; padding-bottom:10px; } .barra-proyecto .nota { margin:6px 0 0; }
   .botones-chicos { display:flex; flex-wrap:wrap; gap:6px; }
+  .botones-chicos button:disabled { opacity:.45; cursor:default; }
   .botones-chicos button { font:inherit; font-size:13px; padding:4px 10px; border-radius:6px; border:1px solid var(--linea); background:#fff; color:var(--tinta); cursor:pointer; }
   label.casilla { display:flex; align-items:center; gap:6px; color:var(--tinta); padding-top:8px; } label.casilla input { width:auto; }
+  /* Celular y tableta: las tablas se desplazan de lado dentro de su sección; márgenes más chicos. */
+  @media (max-width: 720px) {
+    header { padding:14px 16px; }
+    main { margin:12px auto; padding:0 10px; }
+    section { padding:14px 12px; }
+    main table { display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    main table th, main table td { min-width:3.2em; }
+    details { padding:8px 8px; }
+    .grande { font-size:17px; }
+  }
+  .primeros { border-left:4px solid var(--acento); }
+  .primeros ol { margin:6px 0 4px; padding-left:20px; }
+  .primeros li { margin:3px 0; }
+  .primeros .cerrar { float:right; font:inherit; font-size:13px; padding:2px 10px; border-radius:6px; border:1px solid var(--linea); background:#fff; cursor:pointer; }
+  a.boton { display:inline-block; font-size:13px; padding:4px 10px; border-radius:6px; border:1px solid var(--linea); background:#fff; color:var(--tinta); text-decoration:none; }
 </style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231b5fa8%27/%3E%3Cpath d=%27M6 12h14a4 4 0 1 0-4-4M6 18h18a4 4 0 1 1-4 4M6 24h8%27 stroke=%27white%27 stroke-width=%272.4%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
 </head>
 <body>
 <header>
@@ -59,6 +77,28 @@
   <p id="version">Cálculo de cargas de viento con el MDOC CFE Diseño por Viento 2020</p>
 </header>
 <main>
+  <section class="primeros" id="primeros-pasos">
+    <button type="button" class="cerrar" id="cerrar-primeros">Cerrar</button>
+    <h2>Primeros pasos</h2>
+    <ol>
+      <li><b>Sitio y clasificación:</b> elige la ciudad (o haz clic en el mapa), el grupo, la categoría de terreno y las alturas de alero y cumbrera. Arriba ves VD y qz.</li>
+      <li><b>Nave:</b> captura largo, ancho, tipo de techo, separación de marcos y permeabilidad. Salen las presiones de la estructura principal y de recubrimientos.</li>
+      <li><b>Presentación:</b> revisa la vista 3D y descarga la memoria de cálculo (PDF o Word) y el archivo para SAP2000.</li>
+      <li><b>Guarda tu proyecto</b> con el botón de arriba para retomarlo después.</li>
+    </ol>
+    <p class="nota">La app abre con los datos del ejemplo del manual (nave de 60 × 30 m en la Ciudad de México). Todo se recalcula al cambiar cualquier dato.</p>
+  </section>
+  <section class="barra-proyecto">
+    <div class="botones-chicos">
+      <a class="boton" id="btn-manual" href="manual.html" target="_blank" rel="noopener">Manual de usuario</a>
+      <button type="button" id="btn-primeros">Primeros pasos</button>
+      <button type="button" id="btn-abrir">Abrir proyecto</button>
+      <button type="button" id="btn-guardar">Guardar proyecto</button>
+      <input type="file" id="archivo-proyecto" accept=".viento,.json,application/json" hidden>
+    </div>
+    <p class="nota">Un proyecto (.viento) guarda todos los datos de la página; al abrirlo, la app vuelve a calcular. Los resultados no se guardan: salen de los datos.</p>
+    <p id="proyecto-aviso" hidden></p>
+  </section>
   <section>
     <h2>Velocidad de diseño y presión dinámica de base</h2>
     <p class="nota">MDOC CFE Diseño por Viento 2020, incisos 4.2 y 4.3.1 a 4.3.2. Los resultados se actualizan al cambiar cualquier dato.</p>
@@ -83,11 +123,15 @@
           <div><label for="lon">Longitud (°, negativa al oeste)</label><input id="lon" type="number" step="0.0001" value="-103.4"></div>
         </div>
         <p class="nota">Captura las coordenadas o haz clic en el mapa. VR y altitud se interpolan en los mapas del MDOC (rejilla de 1.8 km por 1.3 km); la altitud y la temperatura se pueden corregir con datos del sitio.</p>
-        <div class="mapa-caja">
-          <p class="nota" id="mapa-titulo"></p>
-          <canvas id="mapa" width="640" height="380"></canvas>
-          <div id="mapa-leyenda"></div>
+      </div>
+      <div class="mapa-caja">
+        <p class="nota" id="mapa-titulo"></p>
+        <canvas id="mapa" width="640" height="380"></canvas>
+        <div class="botones-chicos">
+          <button type="button" id="mapa-pais">País completo</button>
+          <button type="button" id="mapa-sitio">Acercar al sitio</button>
         </div>
+        <div id="mapa-leyenda"></div>
       </div>
       <div class="rejilla">
         <div><label for="categoria">Categoría de terreno (Tabla 4.2.1)</label><select id="categoria"></select></div>
@@ -126,13 +170,17 @@
       <p class="nota" id="pendiente"></p>
       <h3>Áreas tributarias de la estructura principal (m²)</h3>
       <div class="rejilla">
+        <div><label for="pres-sep">Separación de marcos (m)</label><input id="pres-sep" type="number" step="0.1" value="6"></div>
+        <div><span class="etiqueta">&nbsp;</span><label class="casilla"><input type="checkbox" id="a-auto" checked> Calcular muros largos y techo con la separación</label></div>
+      </div>
+      <div class="rejilla">
         <div><label for="a-muro1">Muro 1 (largo)</label><input id="a-muro1" type="number" step="0.1" value="48"></div>
         <div><label for="a-muro2">Muro 2 (cabecera)</label><input id="a-muro2" type="number" step="0.1" value="60"></div>
         <div><label for="a-muro3">Muro 3 (largo)</label><input id="a-muro3" type="number" step="0.1" value="48"></div>
         <div><label for="a-muro4">Muro 4 (cabecera)</label><input id="a-muro4" type="number" step="0.1" value="60"></div>
         <div><label for="a-techo">Techo, por marco (las dos aguas)</label><input id="a-techo" type="number" step="0.1" value="182.8"></div>
       </div>
-      <p class="nota">En techo a dos aguas con viento normal a la cumbrera, cada agua toma la mitad del área del techo para KA.</p>
+      <p class="nota">Sirven para el factor KA (Tabla 4.3.5). Con la casilla marcada, muros 1 y 3 = altura del muro × separación real de marcos (el largo repartido en partes iguales) y techo = longitud de las aguas × separación; las cabeceras se capturan. En techo a dos aguas con viento normal a la cumbrera, cada agua toma la mitad del área del techo para KA.</p>
       <h3>Presión interior</h3>
       <div class="rejilla">
         <div><label for="perm-tipo">Permeabilidad</label>
@@ -196,9 +244,9 @@
 
     <h3>Marcos transversales para el análisis</h3>
     <div class="rejilla">
-      <div><label for="pres-sep">Separación de marcos (m)</label><input id="pres-sep" type="number" step="0.1" value="6"></div>
       <div><label for="pres-apoyos">Apoyos de las columnas</label><select id="pres-apoyos"><option value="empotrados">Empotrados</option><option value="articulados">Articulados</option></select></div>
     </div>
+    <p class="nota">La separación de marcos se captura arriba, junto a las áreas tributarias.</p>
     <p class="nota" id="marcos-resumen"></p>
     <div class="error" id="marcos-error" hidden></div>
     <p class="nota">Cada marco lleva la presión neta por su ancho tributario, normal a cada superficie, en kN/m. Los muros de cabecera los toman columnas de cabecera y contravientos, que no van en este modelo. En SAP2000: File &gt; Import &gt; SAP2000 .s2k Text File.</p>
@@ -242,6 +290,7 @@
 <script src="src/motor/presion.js"></script>
 <script src="src/motor/cerradas.js"></script>
 <script src="src/motor/mapas.js"></script>
+<script src="src/motor/isotacas.js"></script>
 <script src="src/motor/marcos.js"></script>
 <script src="src/motor/cadena.js"></script>
 <script src="src/memoria/zip.js"></script>
@@ -253,6 +302,7 @@
 <script src="src/interfaz/presiones.js"></script>
 <script src="src/interfaz/vista3d.js"></script>
 <script src="src/interfaz/presentacion.js"></script>
+<script src="src/interfaz/proyecto.js"></script>
 <script>
 (function () {
   'use strict';
@@ -297,6 +347,7 @@
   V.interfaz.iniciarCalculo();
   V.interfaz.iniciarPresiones();
   V.interfaz.iniciarPresentacion();
+  V.interfaz.iniciarProyecto();
 })();
 </script>
 </body>

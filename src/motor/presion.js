@@ -34,6 +34,8 @@
     factorG(msnm, tau) {
       val.numero('tau', tau);
       if (tau <= -273) throw new EntradaInvalida('tau', `temperatura imposible: ${tau} °C`);
+      // Temperatura media anual (Tabla C.3): en México va de unos 5 a 30 °C; fuera de -30 a 50 °C es un error de captura.
+      if (tau < -30 || tau > 50) throw new EntradaInvalida('tau', `la temperatura media anual de ${tau} °C está fuera del intervalo razonable de -30 a 50 °C; revisa el dato`);
       return (0.392 * V.presion.presionBarometrica(msnm)) / (273 + tau);
     },
 

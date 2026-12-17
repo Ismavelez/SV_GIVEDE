@@ -72,6 +72,7 @@
     );
     B.push({ t: 'tabla', clase: 'datos', cab: null, filas: filasSitio });
     if (s.avisos && s.avisos.length) B.push({ t: 'lista', titulo: 'Avisos sobre el sitio:', items: s.avisos });
+    if (p.imagenSitio) B.push({ t: 'imagen', ...p.imagenSitio });
 
     // 2. Velocidad y presión dinámica
     h1('Velocidad de diseño y presión dinámica de base');
@@ -311,9 +312,25 @@ ${cuerpo}
     '−': '-', '·': '-', '…': '...', '×': 'x', '→': '->', '\u202f': ' ', '–': '-', '—': '-' };
   const limpiar = (t) => t.replace(/[τΩγαδ²³≤≥−·…×→\u202f–—]/g, (c) => REEMPLAZOS[c]);
 
-  function runs(texto, { tam = null, b = false, color = null } = {}) {
-    return fragmentos(limpiar(texto)).map((f) => {
+  /** Separa la última palabra antes de un subíndice o superíndice (la "C" de C_{pe}) para no revisarla. */
+  function separarBases(frs) {
+    const out = [];
+    frs.forEach((f, i) => {
+      const sig = frs[i + 1];
+      const m = !f.sub && !f.sup && sig && (sig.sub || sig.sup) ? f.t.match(/^(.*?)(\S+)$/s) : null;
+      if (m) {
+        if (m[1]) out.push({ ...f, t: m[1] });
+        out.push({ ...f, t: m[2], base: true });
+      } else out.push(f);
+    });
+    return out;
+  }
+
+  function runs(texto, { tam = null, b = false, color = null, sinRevisar = false } = {}) {
+    return separarBases(fragmentos(limpiar(texto))).map((f) => {
       const pr = [];
+      // Las variables con subíndice y las fórmulas no pasan por el corrector ortográfico de Word.
+      if (sinRevisar || f.sub || f.sup || f.base) pr.push('<w:noProof/>');
       if (f.b || b) pr.push('<w:b/>');
       if (color) pr.push(`<w:color w:val="${color}"/>`);
       if (tam) pr.push(`<w:sz w:val="${tam}"/><w:szCs w:val="${tam}"/>`);
@@ -365,7 +382,7 @@ ${cuerpo}
         case 'h1': return parrafo(runs(b.texto), '<w:pStyle w:val="Heading1"/>');
         case 'h2': return parrafo(runs(b.texto), '<w:pStyle w:val="Heading2"/>');
         case 'p': return parrafo(runs(b.texto));
-        case 'formula': return parrafo(runs(b.texto), '<w:ind w:left="567"/><w:spacing w:before="40" w:after="120"/>');
+        case 'formula': return parrafo(runs(b.texto, { sinRevisar: true }), '<w:ind w:left="567"/><w:spacing w:before="40" w:after="120"/>');
         case 'lista': return (b.titulo ? parrafo(runs(b.titulo)) : '') + b.items.map((i) => parrafo(runs(i), '<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>')).join('');
         case 'tabla': return tablaDocx(b);
         case 'imagen': {
@@ -394,10 +411,14 @@ ${cuerpo}
     const numeracion = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
       '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>' +
       '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>';
+    // compatibilityMode 15: Word abre el archivo como documento actual, no en modo de compatibilidad.
+    const ajustes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>';
     const relsDoc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rIdEstilos" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
       '<Relationship Id="rIdNum" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' +
       '<Relationship Id="rIdPie" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' +
+      '<Relationship Id="rIdAjustes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
       imagenes.map((_, i) => `<Relationship Id="rIdImg${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/figura${i + 1}.png"/>`).join('') +
       '</Relationships>';
     const tipos = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -406,6 +427,7 @@ ${cuerpo}
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
       '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
+      '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>';
     const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
@@ -420,6 +442,7 @@ ${cuerpo}
       { nombre: 'word/styles.xml', datos: estilos },
       { nombre: 'word/numbering.xml', datos: numeracion },
       { nombre: 'word/footer1.xml', datos: pie },
+      { nombre: 'word/settings.xml', datos: ajustes },
       { nombre: 'word/_rels/document.xml.rels', datos: relsDoc },
       ...imagenes.map((png, i) => ({ nombre: `word/media/figura${i + 1}.png`, datos: png })),
     ]);

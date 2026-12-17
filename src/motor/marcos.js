@@ -176,6 +176,18 @@
     };
   }
 
+  /**
+   * Áreas tributarias del marco típico para KA (Tabla 4.3.5): muros largos = altura × separación real; techo =
+   * longitud de las aguas × separación real. La separación real reparte el largo en partes iguales.
+   */
+  function areasTributarias(geo, separacion) {
+    const n = Math.max(1, Math.ceil(geo.largo / separacion - 1e-9));
+    const s = geo.largo / n;
+    const unaAgua = geo.techo === '1 agua';
+    const aguas = unaAgua ? Math.hypot(geo.ancho, geo.H - geo.he) : 2 * Math.hypot(geo.ancho / 2, geo.H - geo.he);
+    return { separacion: s, muro1: geo.he * s, muro3: (unaAgua ? geo.H : geo.he) * s, techo: aguas * s };
+  }
+
   /** Resultantes horizontal (Fy) y vertical (Fz) de un patrón en un marco, en kN. Sirve para revisar. */
   function resultantes(mod, patron, im) {
     let Fy = 0, Fz = 0;
@@ -191,5 +203,5 @@
     return { Fy, Fz };
   }
 
-  V.marcos = { modelo, posiciones, resultantes };
+  V.marcos = { modelo, posiciones, resultantes, areasTributarias };
 })(globalThis.Viento = globalThis.Viento || {});

@@ -208,6 +208,22 @@
     return res;
   }
 
+  /**
+   * Con la casilla marcada, llena las áreas tributarias de los muros largos y del techo con la separación real de
+   * los marcos (el largo repartido en partes iguales, como en Viento.marcos). Las cabeceras se quedan como estén.
+   */
+  function areasAutomaticas(geo) {
+    const auto = $('a-auto').checked;
+    for (const id of ['a-muro1', 'a-muro3', 'a-techo']) $(id).readOnly = auto;
+    if (!auto) return;
+    const s = num('pres-sep');
+    if (!(s > 0) || !(geo.largo > 0) || !(geo.ancho > 0) || !(geo.H >= geo.he)) return;
+    const a = V.marcos.areasTributarias(geo, s);
+    $('a-muro1').value = Math.round(a.muro1 * 100) / 100;
+    $('a-muro3').value = Math.round(a.muro3 * 100) / 100;
+    $('a-techo').value = Math.round(a.techo * 100) / 100;
+  }
+
   /** Avisa a la pantalla de presentación (etapa 5) que cambiaron las presiones. */
   function publicar(estado) {
     V.interfaz.ultimasPresiones = estado;
@@ -232,6 +248,7 @@
       const geo = { largo: num('largo'), ancho: num('ancho'), he: e.he, H: e.H, techo: $('techo').value };
       const viento = { VR: e.VR, FT: e.FT, G: v.resultado.G, categoria: e.categoria };
       const perm = permeabilidad();
+      areasAutomaticas(geo);
       const areas = { muro1: num('a-muro1'), muro2: num('a-muro2'), muro3: num('a-muro3'), muro4: num('a-muro4'), techo: num('a-techo') };
       const res = V.cerradas.presionesEstructuraPrincipal(geo, viento, areas, perm);
       $('pendiente').textContent = `Inclinación del techo γ = ${fmt(res.geometria.gamma)}°; altura de referencia h = ${fmt(res.geometria.href, 3)} m; qz(h) = ${fmt(res.qh)} Pa.`;

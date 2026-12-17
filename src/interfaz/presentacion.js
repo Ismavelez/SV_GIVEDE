@@ -104,7 +104,7 @@
     return figs;
   }
 
-  function proyecto() {
+  async function proyecto() {
     const { v, p } = estado();
     const hoy = new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
     return {
@@ -121,20 +121,26 @@
       elementos: p.elementos,
       marcos: modeloMarcos,
       imagenesDireccion: figurasPorDireccion(p.principal),
+      imagenSitio: await V.interfaz.figuraMapa(),
     };
   }
 
-  function memoriaPdf() {
-    const pr = proyecto();
+  async function memoriaPdf() {
+    // La pestaña se abre antes de esperar los mapas, para que el navegador no la tome como ventana emergente.
+    const w = window.open('', '_blank');
+    const pr = await proyecto();
     const html = V.memoria.html(V.memoria.construir(pr), `Memoria de cálculo - ${pr.titulo}`);
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-    const w = window.open(url, '_blank');
-    if (!w) descargar(nombreArchivo(`Memoria ${pr.titulo}`, 'html'), html, 'text/html');
-    setTimeout(() => URL.revokeObjectURL(url), 600000);
+    if (w) {
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+    } else {
+      descargar(nombreArchivo(`Memoria ${pr.titulo}`, 'html'), html, 'text/html');
+    }
   }
 
-  function memoriaWord() {
-    const pr = proyecto();
+  async function memoriaWord() {
+    const pr = await proyecto();
     const bytes = V.memoria.docx(V.memoria.construir(pr), `Memoria de cálculo - ${pr.titulo}`);
     descargar(nombreArchivo(`Memoria ${pr.titulo}`, 'docx'), bytes, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }

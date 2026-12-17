@@ -183,7 +183,10 @@
 
   /** Carga los mapas que hacen falta, lee VR y altitud en el punto y vuelve a calcular. */
   async function actualizarSitioMapa(origen) {
-    if ($('ciudad').value !== COORD) return;
+    if ($('ciudad').value !== COORD) {
+      mapa.conservar = false;
+      return;
+    }
     const lon = num('lon');
     const lat = num('lat');
     const Tr = trDelGrupo();
@@ -203,7 +206,9 @@
       const s200 = V.mapas.valor(200, lon, lat);
       s.VR200 = s200 ? s200.valor : NaN;
       mapa.sitio = s;
-      if (coordCambio || origen === 'modo') {
+      if (mapa.conservar) {
+        mapa.conservar = false; // proyecto abierto de un archivo: se respetan su altitud y su temperatura
+      } else if (coordCambio || origen === 'modo') {
         if (mapa.msnmAuto || coordCambio) {
           $('msnm').value = Math.round(s.msnm);
           mapa.msnmAuto = true;
@@ -237,18 +242,34 @@
     return RAMPA[RAMPA.length - 1][1];
   }
 
-  /** Dibuja el mapa de isotacas del periodo de retorno del grupo, las ciudades y el punto elegido. */
-  async function dibujarMapa() {
-    const lienzo = $('mapa');
-    if (!lienzo || $('ciudad').value !== COORD) return;
-    const Tr = trDelGrupo();
-    await V.mapas.cargar(Tr);
+  /** Punto del sitio para marcar en el mapa: coordenadas capturadas o las de la ciudad de la lista. */
+  function puntoSitio() {
+    const nombre = $('ciudad').value;
+    if (nombre === COORD) {
+      const lon = num('lon'), lat = num('lat');
+      return Number.isFinite(lon) && Number.isFinite(lat) ? { lon, lat, nombre: 'Sitio' } : null;
+    }
+    if (nombre === '') return null;
+    const c = V.velocidad.ciudad(nombre);
+    return { lon: c.lon, lat: c.lat, nombre: c.nombre.replace(/\.$/, '') };
+  }
+
+  function vistaActual() {
+    const p = puntoSitio();
+    return mapa.vista === 'sitio' && p ? V.isotacas.vistaSitio(p.lon, p.lat) : V.isotacas.PAIS;
+  }
+
+  /**
+   * Dibuja en un lienzo el mapa de velocidad regional del periodo de retorno Tr: bandas de color, líneas de
+   * isotacas cada 10 km/h con su valor, ciudades del Apéndice 4C y el sitio. Lo usan la pantalla y la memoria.
+   */
+  function pintarMapa(lienzo, Tr, vista, punto, cache = {}) {
     const ctx = lienzo.getContext('2d');
-    const W = lienzo.width;
-    const H = lienzo.height;
-    const lonMin = -118, lonMax = -86, latMin = 14, latMax = 33;
+    const W = lienzo.width, H = lienzo.height;
+    const { lonMin, lonMax, latMin, latMax } = vista;
     const aPx = (lon, lat) => [((lon - lonMin) / (lonMax - lonMin)) * W, ((latMax - lat) / (latMax - latMin)) * H];
-    if (mapa.dibujado !== Tr) {
+    const clave = `${Tr}|${lonMin}|${latMax}|${W}`;
+    if (cache.clave !== clave) {
       const img = ctx.createImageData(W, H);
       for (let y = 0; y < H; y++) {
         const lat = latMax - ((y + 0.5) / H) * (latMax - latMin);
@@ -256,38 +277,76 @@
           const lon = lonMin + ((x + 0.5) / W) * (lonMax - lonMin);
           const v = V.mapas.valor(Tr, lon, lat);
           const k = (y * W + x) * 4;
-          if (!v) {
-            img.data[k] = 220; img.data[k + 1] = 233; img.data[k + 2] = 245; img.data[k + 3] = 255;
-          } else {
-            const c = colorPara(v.valor);
-            img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
-          }
+          const c = v ? colorPara(v.valor) : [220, 233, 245];
+          img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
         }
       }
-      mapa.fondo = img;
-      mapa.dibujado = Tr;
-      const ley = $('mapa-leyenda');
-      ley.replaceChildren();
-      let desde = 0;
-      for (const [hasta, c] of RAMPA) {
-        const s = document.createElement('span');
-        s.innerHTML = `<i style="background:rgb(${c.join(',')})"></i>`;
-        s.append(hasta === Infinity ? `${desde} o más` : `${desde ? desde + ' a ' : 'menos de '}${hasta}`);
-        ley.append(s);
-        desde = hasta;
-      }
-      $('mapa-titulo').textContent = `Velocidad regional, periodo de retorno de ${Tr} años (km/h)`;
+      const rej = V.isotacas.rejilla(Tr, vista, Math.round(W / 3), Math.round(H / 3));
+      cache.clave = clave;
+      cache.fondo = img;
+      cache.lineas = V.isotacas.lineas(rej, V.isotacas.niveles(rej, 10));
     }
-    ctx.putImageData(mapa.fondo, 0, 0);
-    ctx.fillStyle = 'rgba(29,35,48,0.55)';
+    ctx.putImageData(cache.fondo, 0, 0);
+
+    // Isotacas: líneas cada 10 km/h, más marcadas cada 20, con etiquetas separadas entre sí.
+    const etiquetas = [];
+    for (const { nivel, segmentos } of cache.lineas) {
+      ctx.strokeStyle = nivel % 20 === 0 ? 'rgba(29,35,48,0.75)' : 'rgba(29,35,48,0.4)';
+      ctx.lineWidth = nivel % 20 === 0 ? 1.2 : 0.8;
+      ctx.beginPath();
+      for (const [x1, y1, x2, y2] of segmentos) {
+        const [a, b] = aPx(x1, y1), [c, d] = aPx(x2, y2);
+        ctx.moveTo(a, b); ctx.lineTo(c, d);
+      }
+      ctx.stroke();
+      const separacion = Math.max(70, W / 7);
+      for (let k = 0; k < segmentos.length; k += 9) {
+        const [x1, y1, x2, y2] = segmentos[k];
+        const [px, py] = aPx((x1 + x2) / 2, (y1 + y2) / 2);
+        if (px < 18 || py < 12 || px > W - 18 || py > H - 8) continue;
+        if (etiquetas.some(([qx, qy]) => Math.hypot(px - qx, py - qy) < separacion)) continue;
+        etiquetas.push([px, py, nivel]);
+      }
+    }
+    ctx.font = `600 ${Math.max(10, Math.round(W / 64))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const [px, py, nivel] of etiquetas) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.strokeText(String(nivel), px, py);
+      ctx.fillStyle = '#1d2330';
+      ctx.fillText(String(nivel), px, py);
+    }
+
+    // Ciudades del Apéndice 4C
+    const acercado = lonMax - lonMin < 10;
+    ctx.fillStyle = 'rgba(29,35,48,0.6)';
+    ctx.textAlign = 'left';
+    ctx.font = `${Math.max(10, Math.round(W / 70))}px system-ui, sans-serif`;
+    // Nombres solo donde no se enciman con otro nombre, con una etiqueta de isotaca ni con la marca del sitio.
+    const ocupado = etiquetas.map(([px, py]) => [px - 14, py - 8, px + 14, py + 8]);
+    if (punto) {
+      const [sx, sy] = aPx(punto.lon, punto.lat);
+      ocupado.push([sx - 14, sy - 14, sx + 14, sy + 14]);
+    }
+    const choca = (r) => ocupado.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
     for (const c of V.datos.ciudades) {
       const [x, y] = aPx(c.lon, c.lat);
-      ctx.fillRect(x - 1, y - 1, 2, 2);
+      if (x < 0 || y < 0 || x > W || y > H) continue;
+      ctx.fillRect(x - (acercado ? 2 : 1), y - (acercado ? 2 : 1), acercado ? 4 : 2, acercado ? 4 : 2);
+      if (!acercado) continue;
+      const texto = c.nombre.replace(/, .*$/, '');
+      const ancho = ctx.measureText(texto).width;
+      const caja = [x + 4, y - 16, x + 6 + ancho, y - 2];
+      if (choca(caja)) continue;
+      ocupado.push(caja);
+      ctx.fillText(texto, x + 5, y - 5);
     }
-    const lon = num('lon');
-    const lat = num('lat');
-    if (Number.isFinite(lon) && Number.isFinite(lat)) {
-      const [x, y] = aPx(lon, lat);
+
+    // Sitio
+    if (punto) {
+      const [x, y] = aPx(punto.lon, punto.lat);
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, 7, 0, 2 * Math.PI); ctx.stroke();
@@ -296,13 +355,70 @@
       ctx.beginPath(); ctx.arc(x, y, 7, 0, 2 * Math.PI); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x - 11, y); ctx.lineTo(x + 11, y); ctx.moveTo(x, y - 11); ctx.lineTo(x, y + 11); ctx.stroke();
     }
+    ctx.textBaseline = 'alphabetic';
+    return aPx;
+  }
+
+  function leyenda() {
+    const ley = $('mapa-leyenda');
+    ley.replaceChildren();
+    let desde = 0;
+    for (const [hasta, c] of RAMPA) {
+      const s = document.createElement('span');
+      s.innerHTML = `<i style="background:rgb(${c.join(',')})"></i>`;
+      s.append(hasta === Infinity ? `${desde} o más` : `${desde ? desde + ' a ' : 'menos de '}${hasta}`);
+      ley.append(s);
+      desde = hasta;
+    }
+  }
+
+  /** Dibuja el mapa de la pantalla (cualquier modo de sitio) y atiende el clic. */
+  async function dibujarMapa() {
+    const lienzo = $('mapa');
+    if (!lienzo) return;
+    const Tr = trDelGrupo();
+    await V.mapas.cargar(Tr);
+    const vista = vistaActual();
+    const punto = puntoSitio();
+    mapa.cacheLienzo = mapa.cacheLienzo || {};
+    pintarMapa(lienzo, Tr, vista, punto, mapa.cacheLienzo);
+    $('mapa-titulo').textContent = `Velocidad regional, periodo de retorno de ${Tr} años (km/h). Isotacas cada 10 km/h.` +
+      (punto ? ` Marca: ${punto.nombre === 'Sitio' ? 'sitio por coordenadas' : punto.nombre}.` : ' Haz clic en el mapa para elegir el sitio por coordenadas.');
+    $('mapa-sitio').disabled = !punto;
+    $('mapa-pais').disabled = mapa.vista !== 'sitio' || !punto;
     lienzo.onclick = (ev) => {
       const r = lienzo.getBoundingClientRect();
-      const px = ((ev.clientX - r.left) / r.width) * W;
-      const py = ((ev.clientY - r.top) / r.height) * H;
-      $('lon').value = (lonMin + (px / W) * (lonMax - lonMin)).toFixed(4);
-      $('lat').value = (latMax - (py / H) * (latMax - latMin)).toFixed(4);
+      const px = ((ev.clientX - r.left) / r.width) * lienzo.width;
+      const py = ((ev.clientY - r.top) / r.height) * lienzo.height;
+      const v = vistaActual();
+      if ($('ciudad').value !== COORD) {
+        $('ciudad').value = COORD;
+        mapa.msnmAuto = true;
+        mapa.tauAuto = true;
+      }
+      $('lon').value = (v.lonMin + (px / lienzo.width) * (v.lonMax - v.lonMin)).toFixed(4);
+      $('lat').value = (v.latMax - (py / lienzo.height) * (v.latMax - v.latMin)).toFixed(4);
       actualizarSitioMapa('clic');
+    };
+  }
+
+  /**
+   * Figura del mapa para la memoria de cálculo: acercamiento al sitio con isotacas y la marca del sitio.
+   * @returns {Promise<{titulo:string, png:Uint8Array, ancho:number, alto:number}|null>}
+   */
+  async function figuraMapa() {
+    const punto = puntoSitio();
+    if (!punto) return null;
+    const Tr = trDelGrupo();
+    await V.mapas.cargar(Tr);
+    const lienzo = document.createElement('canvas');
+    lienzo.width = 1000;
+    lienzo.height = Math.round(1000 / ((V.isotacas.PAIS.lonMax - V.isotacas.PAIS.lonMin) / (V.isotacas.PAIS.latMax - V.isotacas.PAIS.latMin)));
+    pintarMapa(lienzo, Tr, V.isotacas.vistaSitio(punto.lon, punto.lat), punto);
+    const v = V.mapas.valor(Tr, punto.lon, punto.lat);
+    return {
+      titulo: `Figura: mapa de isotacas del MDOC 2020 para periodo de retorno de ${Tr} años, con líneas cada 10 km/h; la cruz marca ${punto.nombre === 'Sitio' ? 'el sitio' : punto.nombre} (latitud ${punto.lat.toFixed(4)}, longitud ${punto.lon.toFixed(4)}${v ? `; el mapa da ${v.valor.toFixed(1)} km/h en ese punto` : ''}).`,
+      png: V.vista3d.png(lienzo), ancho: lienzo.width, alto: lienzo.height,
     };
   }
 
@@ -318,6 +434,11 @@
     $('tau').addEventListener('input', () => { mapa.tauAuto = false; });
     $('ciudad').addEventListener('change', () => actualizarSitioMapa('modo'));
     $('grupo').addEventListener('change', () => actualizarSitioMapa('grupo'));
+    for (const id of ['ciudad', 'grupo']) $(id).addEventListener('change', () => dibujarMapa());
+    $('mapa-sitio').addEventListener('click', () => { mapa.vista = 'sitio'; dibujarMapa(); });
+    $('mapa-pais').addEventListener('click', () => { mapa.vista = 'pais'; dibujarMapa(); });
+    leyenda();
+    dibujarMapa();
     let espera = null;
     for (const id of ['lat', 'lon']) {
       $(id).addEventListener('change', () => actualizarSitioMapa('coordenadas'));
@@ -329,4 +450,14 @@
     calcular();
   };
   V.interfaz.sitioMapa = () => mapa.sitio;
+  V.interfaz.figuraMapa = figuraMapa;
+  /** Estado del sitio que guarda un proyecto (si la altitud y la temperatura vienen del mapa o del usuario). */
+  V.interfaz.estadoSitio = () => ({ msnmAuto: mapa.msnmAuto, tauAuto: mapa.tauAuto, vista: mapa.vista || 'pais' });
+  V.interfaz.restaurarSitio = (e) => {
+    mapa.msnmAuto = e.msnmAuto !== false;
+    mapa.tauAuto = e.tauAuto !== false;
+    mapa.vista = e.vista === 'sitio' ? 'sitio' : 'pais';
+    mapa.clave = '';
+    mapa.conservar = true;
+  };
 })(globalThis.Viento = globalThis.Viento || {});
