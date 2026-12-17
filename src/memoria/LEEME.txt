@@ -1,0 +1,1 @@
+Memoria de cálculo (memoria.js), Word sin librerías (zip.js) y archivo de SAP2000 (sap2000.js). Etapa 5. Ver README.md principal.

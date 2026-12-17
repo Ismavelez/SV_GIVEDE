@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App de viento MDOC 2020</title>
+<style>
+  :root { --tinta:#1d2330; --suave:#5b6475; --linea:#d9dde5; --fondo:#f6f7f9; --ok:#1f7a4d; --mal:#b42318; --pend:#8a6d00; --acento:#1b5fa8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--tinta); background:var(--fondo); }
+  header { background:#fff; border-bottom:1px solid var(--linea); padding:20px 32px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:var(--suave); }
+  main { max-width:980px; margin:24px auto; padding:0 24px; }
+  section { background:#fff; border:1px solid var(--linea); border-radius:8px; padding:20px 24px; margin-bottom:20px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  .resumen { display:flex; gap:24px; margin:12px 0 16px; }
+  .cifra { font-size:24px; font-weight:600; }
+  .cifra small { display:block; font-size:12px; font-weight:400; color:var(--suave); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--linea); vertical-align:top; }
+  th { color:var(--suave); font-weight:500; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .estado { font-weight:600; }
+  .pasa { color:var(--ok); } .falla { color:var(--mal); } .pendiente { color:var(--pend); }
+  code { background:#eef1f5; padding:1px 5px; border-radius:4px; }
+  .rejilla { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:12px 20px; margin:12px 0 4px; }
+  label { display:block; font-size:13px; color:var(--suave); margin-bottom:4px; }
+  input, select { width:100%; font:inherit; padding:7px 9px; border:1px solid var(--linea); border-radius:6px; background:#fff; color:var(--tinta); }
+  input[readonly] { background:#f1f3f6; color:var(--suave); }
+  .nota { font-size:12px; color:var(--suave); margin:4px 0 0; }
+  .simbolo { font-weight:600; white-space:nowrap; }
+  td.ref { font-size:12px; color:var(--suave); }
+  .grande { font-size:18px; font-weight:600; margin:16px 0 8px; }
+  .error { background:#fdecea; border:1px solid #f5c2bc; color:var(--mal); border-radius:8px; padding:10px 14px; margin-top:12px; }
+  #avisos { margin:8px 0 0; padding-left:20px; color:var(--pend); font-size:13px; }
+  .desplazable { overflow-x:auto; }
+  td.empuje { color:#1d4f91; } td.succion { color:#9a3412; }
+  .casillas { display:flex; gap:14px; padding-top:6px; } .casillas label { display:inline; font-weight:normal; }
+  .etiqueta { display:block; font-size:13px; font-weight:600; }
+  .mapa-caja { margin:10px 0 4px; } #mapa { width:100%; max-width:640px; height:auto; border:1px solid var(--linea); border-radius:6px; cursor:crosshair; display:block; }
+  #mapa-leyenda { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--suave); margin-top:6px; }
+  #mapa-leyenda i { display:inline-block; width:12px; height:12px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  details { border:1px solid var(--linea); border-radius:8px; padding:8px 14px; margin-top:12px; }
+  summary { cursor:pointer; font-weight:600; padding:4px 0; }
+  h3 { font-size:14px; margin:18px 0 4px; color:var(--suave); font-weight:600; }
+  .lienzo-3d { margin:12px 0 6px; } #vista3d { width:100%; height:auto; border:1px solid var(--linea); border-radius:6px; cursor:grab; touch-action:none; display:block; background:#fff; }
+  .botones { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 4px; }
+  .botones button { font:inherit; padding:9px 16px; border-radius:6px; border:1px solid var(--acento); background:var(--acento); color:#fff; cursor:pointer; }
+  .botones button:disabled { opacity:.45; cursor:default; }
+  .botones-chicos { display:flex; flex-wrap:wrap; gap:6px; }
+  .botones-chicos button { font:inherit; font-size:13px; padding:4px 10px; border-radius:6px; border:1px solid var(--linea); background:#fff; color:var(--tinta); cursor:pointer; }
+  label.casilla { display:flex; align-items:center; gap:6px; color:var(--tinta); padding-top:8px; } label.casilla input { width:auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>App de viento MDOC 2020</h1>
+  <p id="version">Cálculo de cargas de viento con el MDOC CFE Diseño por Viento 2020</p>
+</header>
+<main>
+  <section>
+    <h2>Velocidad de diseño y presión dinámica de base</h2>
+    <p class="nota">MDOC CFE Diseño por Viento 2020, incisos 4.2 y 4.3.1 a 4.3.2. Los resultados se actualizan al cambiar cualquier dato.</p>
+    <form id="form-calculo" onsubmit="return false">
+      <div class="rejilla">
+        <div><label for="ciudad">Sitio (Apéndice 4C)</label><select id="ciudad"></select></div>
+        <div><label for="grupo">Grupo de importancia</label>
+          <select id="grupo">
+            <option value="A+">A+ (estudio de peligro eólico)</option>
+            <option value="A">A (Tr = 200 años)</option>
+            <option value="B" selected>B (Tr = 50 años)</option>
+            <option value="C">C (Tr = 10 años)</option>
+          </select></div>
+        <div><label for="vr">Velocidad regional VR (km/h)</label><input id="vr" type="number" step="0.1"></div>
+        <div id="fila-vr200" hidden><label for="vr200">VR de 200 años del sitio (km/h)</label><input id="vr200" type="number" step="0.1"></div>
+        <div><label for="msnm">Altitud (msnm)</label><input id="msnm" type="number" step="1"></div>
+        <div><label for="tau">Temperatura τ (°C)</label><input id="tau" type="number" step="0.1"></div>
+      </div>
+      <div id="bloque-coordenadas" hidden>
+        <div class="rejilla">
+          <div><label for="lat">Latitud (°)</label><input id="lat" type="number" step="0.0001" value="20.65"></div>
+          <div><label for="lon">Longitud (°, negativa al oeste)</label><input id="lon" type="number" step="0.0001" value="-103.4"></div>
+        </div>
+        <p class="nota">Captura las coordenadas o haz clic en el mapa. VR y altitud se interpolan en los mapas del MDOC (rejilla de 1.8 km por 1.3 km); la altitud y la temperatura se pueden corregir con datos del sitio.</p>
+        <div class="mapa-caja">
+          <p class="nota" id="mapa-titulo"></p>
+          <canvas id="mapa" width="640" height="380"></canvas>
+          <div id="mapa-leyenda"></div>
+        </div>
+      </div>
+      <div class="rejilla">
+        <div><label for="categoria">Categoría de terreno (Tabla 4.2.1)</label><select id="categoria"></select></div>
+        <div><label for="topografia">Topografía (Tabla 4.2.3)</label>
+          <select id="topografia">
+            <option value="protegido">Protegido (valles cerrados)</option>
+            <option value="normal" selected>Normal (terreno plano)</option>
+            <option value="expuesto">Expuesto (capturar FT)</option>
+          </select></div>
+        <div><label for="ft">Factor de topografía FT</label><input id="ft" type="number" step="0.01"></div>
+        <div><label for="he">Altura de alero he (m)</label><input id="he" type="number" step="0.01" value="8"></div>
+        <div><label for="H">Altura de cumbrera H (m)</label><input id="H" type="number" step="0.001" value="10.645"></div>
+      </div>
+      <p class="nota" id="desc-categoria"></p>
+    </form>
+    <div class="error" id="error" hidden></div>
+    <ul id="avisos"></ul>
+    <p class="grande" id="resumen-calculo"></p>
+    <table>
+      <thead><tr><th>Símbolo</th><th>Concepto</th><th class="num">Valor</th><th>Unidad</th><th>Referencia MDOC 2020</th></tr></thead>
+      <tbody id="tabla-resultados"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Presiones de diseño de la estructura principal</h2>
+    <p class="nota">Construcción con planta rectangular cerrada, techo a una o dos aguas; MDOC 2020, inciso 4.3.5.1. Usa la velocidad de diseño, la categoría y las alturas de arriba. Se revisan las 4 direcciones del viento.</p>
+    <form id="form-presiones" onsubmit="return false">
+      <h3>Geometría</h3>
+      <div class="rejilla">
+        <div><label for="largo">Largo, paralelo a la cumbrera (m)</label><input id="largo" type="number" step="0.01" value="60"></div>
+        <div><label for="ancho">Ancho, normal a la cumbrera (m)</label><input id="ancho" type="number" step="0.01" value="30"></div>
+        <div><label for="techo">Techo</label>
+          <select id="techo"><option value="2 aguas" selected>2 aguas</option><option value="1 agua">1 agua (muro 1 bajo, muro 3 alto)</option></select></div>
+      </div>
+      <p class="nota" id="pendiente"></p>
+      <h3>Áreas tributarias de la estructura principal (m²)</h3>
+      <div class="rejilla">
+        <div><label for="a-muro1">Muro 1 (largo)</label><input id="a-muro1" type="number" step="0.1" value="48"></div>
+        <div><label for="a-muro2">Muro 2 (cabecera)</label><input id="a-muro2" type="number" step="0.1" value="60"></div>
+        <div><label for="a-muro3">Muro 3 (largo)</label><input id="a-muro3" type="number" step="0.1" value="48"></div>
+        <div><label for="a-muro4">Muro 4 (cabecera)</label><input id="a-muro4" type="number" step="0.1" value="60"></div>
+        <div><label for="a-techo">Techo, por marco (las dos aguas)</label><input id="a-techo" type="number" step="0.1" value="182.8"></div>
+      </div>
+      <p class="nota">En techo a dos aguas con viento normal a la cumbrera, cada agua toma la mitad del área del techo para KA.</p>
+      <h3>Presión interior</h3>
+      <div class="rejilla">
+        <div><label for="perm-tipo">Permeabilidad</label>
+          <select id="perm-tipo">
+            <option value="sellada" selected>Sellada, ventanas que no abren (Tabla 4.3.8(a), caso 4)</option>
+            <option value="todosPermeables">Todos los muros permeables (Tabla 4.3.8(a), caso 3)</option>
+            <option value="muros">Uno a tres muros permeables (Tabla 4.3.8(a), casos 1 y 2)</option>
+            <option value="abertura">Abertura dominante en un muro (Tabla 4.3.8(b))</option>
+          </select></div>
+        <div id="fila-permeables" hidden><span class="etiqueta">Muros permeables</span>
+          <div class="casillas">
+            <label><input type="checkbox" id="perm-1" checked> 1</label>
+            <label><input type="checkbox" id="perm-2"> 2</label>
+            <label><input type="checkbox" id="perm-3"> 3</label>
+            <label><input type="checkbox" id="perm-4"> 4</label>
+          </div></div>
+        <div id="fila-ab-muro" hidden><label for="ab-muro">Muro con la abertura</label>
+          <select id="ab-muro"><option value="1">Muro 1</option><option value="2">Muro 2</option><option value="3">Muro 3</option><option value="4">Muro 4</option></select></div>
+        <div id="fila-ab-rel" hidden><label for="ab-rel">Relación de aberturas (Tabla 4.3.8(b))</label>
+          <select id="ab-rel"><option value="0.5">0.5</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="6" selected>6 o más (resto impermeable)</option></select></div>
+        <div id="fila-ab-dist" hidden><label for="ab-dist">Centroide de la abertura (m)</label><input id="ab-dist" type="number" step="0.1" value="30"></div>
+      </div>
+      <p class="nota" id="nota-dist" hidden>El centroide se mide a lo largo del muro desde su arista con el muro 2 (muros 1 y 3) o con el muro 1 (muros 2 y 4).</p>
+    </form>
+    <div class="error" id="presiones-error" hidden></div>
+    <p class="grande" id="presiones-resumen"></p>
+    <div id="presiones-salida"></div>
+  </section>
+
+  <section>
+    <h2>Presiones para elementos secundarios, recubrimientos y anclajes</h2>
+    <p class="nota">MDOC 2020, inciso 4.3.5.1.1 y Tabla 4.3.6. Usa la misma geometría y presión interior de arriba. pe = Cpe · KA · KL · Kra · qz con KA = 1 (lado conservador). Elementos secundarios (largueros y soportes): Kra = 1. Recubrimientos (lámina) y sus anclajes: Kra = 1.5 en pe y en pi.</p>
+    <div class="rejilla">
+      <div><label for="grupo-elem">Calcular para</label>
+        <select id="grupo-elem"><option value="recubrimientos" selected>Recubrimientos y anclajes (Kra = 1.5)</option><option value="secundarios">Elementos secundarios (Kra = 1)</option></select></div>
+    </div>
+    <p class="nota" id="elementos-a0"></p>
+    <p class="grande" id="elementos-resumen"></p>
+    <div id="elementos-salida"></div>
+    <p class="nota">Cada franja de KL aplica solo a elementos cuya área tributaria no pase del área máxima indicada. Si el elemento es más grande, o queda fuera de la franja, usa la fila con KL = 1. Los casos de succión de la Tabla 4.3.6 son alternativos, no simultáneos.</p>
+  </section>
+
+  <section>
+    <h2>Presentación: vista 3D, memoria de cálculo y SAP2000</h2>
+    <p class="nota">Usa los datos de las dos pantallas de arriba. La vista muestra la presión neta de la estructura principal; arrástrala con el ratón para girarla.</p>
+    <div class="error" id="pres-aviso" hidden>Primero completa sin errores la velocidad de diseño y las presiones.</div>
+    <div class="rejilla">
+      <div><label for="v3-theta">Dirección del viento</label>
+        <select id="v3-theta"><option value="0">0 grados (contra el muro 1)</option><option value="90">90 grados (contra el muro 2)</option><option value="180">180 grados (contra el muro 3)</option><option value="270">270 grados (contra el muro 4)</option></select></div>
+      <div><label for="v3-cpi">Presión interior</label><select id="v3-cpi"></select></div>
+      <div><label for="v3-caso">Techo (Tabla 4.3.4)</label><select id="v3-caso"><option value="0">Caso 1</option><option value="1">Caso 2</option></select></div>
+      <div><span class="etiqueta">&nbsp;</span><label class="casilla"><input type="checkbox" id="v3-marcos" checked> Mostrar marcos</label></div>
+    </div>
+    <div class="lienzo-3d"><canvas id="vista3d" width="960" height="560"></canvas></div>
+    <div id="v3-vistas" class="botones-chicos">
+      <button type="button" data-giro="-35" data-elev="24">Isométrica</button>
+      <button type="button" data-giro="0" data-elev="0">Frente al muro 1</button>
+      <button type="button" data-giro="-90" data-elev="0">Frente al muro 2</button>
+      <button type="button" data-giro="0" data-elev="85">Planta</button>
+    </div>
+
+    <h3>Marcos transversales para el análisis</h3>
+    <div class="rejilla">
+      <div><label for="pres-sep">Separación de marcos (m)</label><input id="pres-sep" type="number" step="0.1" value="6"></div>
+      <div><label for="pres-apoyos">Apoyos de las columnas</label><select id="pres-apoyos"><option value="empotrados">Empotrados</option><option value="articulados">Articulados</option></select></div>
+    </div>
+    <p class="nota" id="marcos-resumen"></p>
+    <div class="error" id="marcos-error" hidden></div>
+    <p class="nota">Cada marco lleva la presión neta por su ancho tributario, normal a cada superficie, en kN/m. Los muros de cabecera los toman columnas de cabecera y contravientos, que no van en este modelo. En SAP2000: File &gt; Import &gt; SAP2000 .s2k Text File.</p>
+
+    <h3>Memoria de cálculo</h3>
+    <div class="rejilla">
+      <div><label for="pres-titulo">Nombre del proyecto</label><input id="pres-titulo" type="text" value="Nave industrial"></div>
+      <div><label for="pres-responsable">Responsable</label><input id="pres-responsable" type="text" placeholder="Nombre y cédula profesional"></div>
+    </div>
+    <div class="botones">
+      <button type="button" id="btn-pdf">Memoria para imprimir o PDF</button>
+      <button type="button" id="btn-word">Memoria en Word</button>
+      <button type="button" id="btn-sap">Archivo para SAP2000 (.s2k)</button>
+    </div>
+    <p class="nota">La memoria para imprimir se abre en otra pestaña; ahí usa Imprimir y elige Guardar como PDF. La de Word y el archivo de SAP2000 se descargan.</p>
+  </section>
+
+  <section>
+    <h2>Pruebas de validación contra el Sistema Viento V2.0</h2>
+    <p>Cada caso se corrió en el programa oficial de CFE e INEEL. La app debe reproducir Frz, G, VD y qz con una diferencia menor a 0.1%. Las presiones de la estructura principal se comparan además en las pruebas automáticas (npm test).</p>
+    <div class="resumen">
+      <div class="cifra" id="n-pasa">–<small>pasan</small></div>
+      <div class="cifra" id="n-falla">–<small>fallan</small></div>
+      <div class="cifra" id="n-pend">–<small>pendientes</small></div>
+    </div>
+    <table>
+      <thead><tr><th>Caso</th><th>Qué prueba</th><th class="num">VD esperada (km/h)</th><th class="num">qz esperada (Pa)</th><th>Resultado</th></tr></thead>
+      <tbody id="tabla-casos"></tbody>
+    </table>
+  </section>
+</main>
+
+<!-- Scripts clásicos (no módulos): así la página abre con doble clic desde el disco. El orden importa. -->
+<script src="src/motor/errores.js"></script>
+<script src="src/motor/unidades.js"></script>
+<script src="src/motor/validar.js"></script>
+<script src="src/motor/interpolar.js"></script>
+<script src="src/datos/tablas-mdoc.js"></script>
+<script src="src/datos/ciudades.js"></script>
+<script src="src/motor/velocidad.js"></script>
+<script src="src/motor/presion.js"></script>
+<script src="src/motor/cerradas.js"></script>
+<script src="src/motor/mapas.js"></script>
+<script src="src/motor/marcos.js"></script>
+<script src="src/motor/cadena.js"></script>
+<script src="src/memoria/zip.js"></script>
+<script src="src/memoria/memoria.js"></script>
+<script src="src/memoria/sap2000.js"></script>
+<script src="pruebas/comparar.js"></script>
+<script src="pruebas/casos-validacion.js"></script>
+<script src="src/interfaz/calculo.js"></script>
+<script src="src/interfaz/presiones.js"></script>
+<script src="src/interfaz/vista3d.js"></script>
+<script src="src/interfaz/presentacion.js"></script>
+<script>
+(function () {
+  'use strict';
+  const V = window.Viento;
+  const { NoImplementado } = V.errores;
+  document.getElementById('version').textContent = `${V.NORMA} · versión ${V.VERSION}`;
+
+  const cuerpo = document.getElementById('tabla-casos');
+  const cuenta = { pasa: 0, falla: 0, pendiente: 0 };
+  const fmt = (x, d) => x.toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  for (const caso of V.casosValidacion) {
+    let estado, detalle = '';
+    try {
+      const { pasa, filas } = V.comparar.compararCaso(caso, V.calcularCadena(caso.entradas));
+      estado = pasa ? 'pasa' : 'falla';
+      if (!pasa) detalle = filas.filter((f) => !f.pasa).map((f) => `${f.magnitud}: ${fmt(f.obtenido, 2)} (dif ${fmt(f.diferencia * 100, 3)}%)`).join('; ');
+    } catch (e) {
+      if (!(e instanceof NoImplementado)) throw e;
+      estado = 'pendiente';
+      detalle = e.message;
+    }
+    cuenta[estado]++;
+    const fila = document.createElement('tr');
+    [caso.caso, caso.descripcion, fmt(caso.esperado.VD, 2), fmt(caso.esperado.qz, 2)].forEach((t, i) => {
+      const td = document.createElement('td'); td.textContent = t; if (i >= 2) td.className = 'num'; fila.append(td);
+    });
+    const td = document.createElement('td');
+    const marca = document.createElement('div');
+    marca.className = `estado ${estado}`;
+    marca.textContent = { pasa: 'Pasa', falla: 'Falla', pendiente: 'Pendiente' }[estado];
+    const nota = document.createElement('div');
+    nota.style.cssText = 'font-size:12px;color:var(--suave)';
+    nota.textContent = detalle;
+    td.append(marca, nota);
+    fila.append(td);
+    cuerpo.append(fila);
+  }
+  document.getElementById('n-pasa').firstChild.textContent = cuenta.pasa;
+  document.getElementById('n-falla').firstChild.textContent = cuenta.falla;
+  document.getElementById('n-pend').firstChild.textContent = cuenta.pendiente;
+  V.interfaz.iniciarCalculo();
+  V.interfaz.iniciarPresiones();
+  V.interfaz.iniciarPresentacion();
+})();
+</script>
+</body>
+</html>

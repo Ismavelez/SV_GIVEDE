@@ -1,0 +1,1 @@
+Pantallas: calculo.js (velocidad de diseño), presiones.js (presiones), vista3d.js y presentacion.js (etapa 5). Ver README.md principal.
