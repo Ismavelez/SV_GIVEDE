@@ -68,6 +68,17 @@
   .primeros li { margin:3px 0; }
   .primeros .cerrar { float:right; font:inherit; font-size:13px; padding:2px 10px; border-radius:6px; border:1px solid var(--linea); background:#fff; cursor:pointer; }
   a.boton { display:inline-block; font-size:13px; padding:4px 10px; border-radius:6px; border:1px solid var(--linea); background:#fff; color:var(--tinta); text-decoration:none; }
+  .ed-tarjetas { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin:8px 0; }
+  .ed-tarjeta { border:1px solid var(--linea); border-radius:8px; padding:10px 14px; }
+  .ed-tarjeta p { margin:4px 0; font-size:14px; } .ed-tarjeta p.estado { font-weight:500; }
+  dialog#dlg-edificio { width:min(1100px, 96vw); max-height:94vh; border:1px solid var(--linea); border-radius:10px; padding:14px 18px; color:var(--tinta); }
+  dialog#dlg-edificio::backdrop { background:rgba(20,26,38,.45); }
+  .dlg-cabeza { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .dlg-cabeza .cerrar { font:inherit; font-size:13px; padding:4px 12px; border-radius:6px; border:1px solid var(--linea); background:#fff; cursor:pointer; }
+  #ed-lienzo { width:100%; display:block; border:1px solid var(--linea); border-radius:6px; margin-top:8px; background:#fff; }
+  #ed-pestanas button[aria-pressed="true"] { background:var(--acento); color:#fff; border-color:var(--acento); }
+  @media (max-width: 720px) { dialog#dlg-edificio { width:100vw; max-width:100vw; max-height:100vh; height:100vh; margin:0; border-radius:0; padding:10px; } }
+  .firma { text-align:center; font-size:12px; color:#8a93a3; margin:8px 0 24px; }
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231b5fa8%27/%3E%3Cpath d=%27M6 12h14a4 4 0 1 0-4-4M6 18h18a4 4 0 1 1-4 4M6 24h8%27 stroke=%27white%27 stroke-width=%272.4%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
 </head>
@@ -264,6 +275,57 @@
     <p class="nota">La memoria para imprimir se abre en otra pestaña; ahí usa Imprimir y elige Guardar como PDF. La de Word y el archivo de SAP2000 se descargan.</p>
   </section>
 
+  <section id="seccion-edificio">
+    <h2>Edificio alto: análisis dinámico (inciso 4.4) y condiciones de servicio (Apéndice 4B)</h2>
+    <p class="nota">Edificio de planta rectangular y techo plano. Usa el sitio de la primera sección (velocidad regional, categoría, topografía, altitud y temperatura). La fachada B recibe el viento a 0°; la fachada D, a 90°.</p>
+    <div class="botones-chicos"><button type="button" id="ed-ejemplo5">Cargar el Ejemplo 5 del MDOC (Mérida, 61 niveles)</button></div>
+    <p class="nota" id="ed-aviso" hidden></p>
+    <div class="rejilla">
+      <div><label for="ed-H">Altura total H (m)</label><input id="ed-H" type="number" step="0.01" value="183"></div>
+      <div><label for="ed-B">Ancho de la fachada B (m)</label><input id="ed-B" type="number" step="0.01" value="46"></div>
+      <div><label for="ed-D">Ancho de la fachada D (m)</label><input id="ed-D" type="number" step="0.01" value="30"></div>
+      <div><label for="ed-he">Altura de entrepiso (m)</label><input id="ed-he" type="number" step="0.01" value="3"></div>
+      <div><label for="ed-n0">Frecuencia del 1er modo, vibración normal a B (Hz)</label><input id="ed-n0" type="number" step="0.001" value="0.25"></div>
+      <div><label for="ed-n90">Frecuencia del 1er modo, vibración normal a D (Hz)</label><input id="ed-n90" type="number" step="0.001" value="0.25"></div>
+      <div><label for="ed-material">Estructura (Tabla 4.4.3)</label>
+        <select id="ed-material"><option value="concreto">Concreto reforzado o presforzado (0.016)</option><option value="acero" selected>Acero (0.008)</option><option value="mixto">Mixta concreto y acero (0.013)</option><option value="otro">Otro valor de amortiguamiento</option></select></div>
+      <div><label for="ed-zeta">Amortiguamiento total ζ</label><input id="ed-zeta" type="number" step="0.001" value="0.008"></div>
+      <div><label for="ed-densidad">Densidad del edificio (kg/m³)</label><input id="ed-densidad" type="number" step="1" value="160"></div>
+      <div><label for="ed-lambda">Exponente λ del 1er modo, φ = (z/H)^λ</label>
+        <select id="ed-lambda"><option value="0.6" selected>0.6: marcos</option><option value="1">1.0: tubo o muros y columnas</option><option value="1.5">1.5: muros de cortante</option></select></div>
+      <div><label for="ed-uso">Uso (Tabla B.4)</label><select id="ed-uso"><option value="oficinas">Oficinas</option><option value="residencial">Residencial</option></select></div>
+      <div><label for="ed-vrserv">VR de servicio, 10 años (km/h)</label><input id="ed-vrserv" type="number" step="0.1"><p class="nota" id="ed-vrserv-fuente"></p></div>
+    </div>
+    <p class="nota">La frecuencia sale de tu modelo de análisis; si no la tienes, n ≈ 46/H es una primera estimación para edificios (revísala). El amortiguamiento aerodinámico no se incluye (inciso 4.4.4.1). La densidad incluye estructura y elementos no estructurales (el Ejemplo 5 usa 160 kg/m³).</p>
+    <div class="error" id="ed-error" hidden></div>
+    <div id="ed-resultados" hidden>
+      <p class="grande" id="ed-clasif"></p>
+      <div id="ed-resumen" class="ed-tarjetas"></div>
+      <div class="botones">
+        <button type="button" id="ed-ver">Ver cargas en altura y efecto dinámico</button>
+        <button type="button" id="ed-csv">Fuerzas por nivel (.csv)</button>
+      </div>
+      <p class="nota">El archivo .csv trae las fuerzas de cada nivel en las dos direcciones y con cada presión interior, para tu programa de análisis (ETABS, SAP2000 u otro).</p>
+      <h3>Factor de respuesta de ráfaga (inciso 4.4.4.1)</h3>
+      <table><thead><tr><th>Símbolo</th><th>Concepto</th><th>0°</th><th>90°</th><th>Unidad</th><th>Referencia</th></tr></thead><tbody id="ed-factores"></tbody></table>
+      <details>
+        <summary>Fuerzas estáticas equivalentes por nivel (ecuación 4.4.4.a)</summary>
+        <div class="rejilla">
+          <div><label for="ed-niv-theta">Dirección</label><select id="ed-niv-theta"><option value="0">0°, contra la fachada B</option><option value="90">90°, contra la fachada D</option></select></div>
+          <div><label for="ed-niv-caso">Presión interior (Tabla 4.3.8 a, sellado)</label><select id="ed-niv-caso"></select></div>
+        </div>
+        <p class="nota">Feq = [pe / (1 + 7 Iv) · FRR − pi] Aexp, en kN. Neta = barlovento − sotavento (la presión interior se cancela). El cortante se acumula desde la azotea.</p>
+        <div class="desplazable"><table><thead><tr><th>z (m)</th><th>qz (Pa)</th><th>Área (m²)</th><th>Barlovento</th><th>Sotavento</th><th>Neta</th><th>Neta estática</th><th>Cortante</th></tr></thead><tbody id="ed-niveles"></tbody></table></div>
+      </details>
+      <details>
+        <summary>Muros laterales y cubierta (estáticos, con qz a la altura H)</summary>
+        <p class="nota">Como en el Ejemplo 5, los efectos dinámicos no se aplican a muros laterales ni a cubierta. Presiones exteriores con KA = 1 (lado conservador); réstales la presión interior.</p>
+        <table><thead><tr><th>Viento</th><th>Superficie</th><th>Distancia desde la arista de barlovento (m)</th><th>Cpe</th><th>pe (Pa)</th></tr></thead><tbody id="ed-laterales"></tbody></table>
+      </details>
+    </div>
+  </section>
+
+
   <section>
     <h2>Pruebas de validación contra el Sistema Viento V2.0</h2>
     <p>Cada caso se corrió en el programa oficial de CFE e INEEL. La app debe reproducir Frz, G, VD y qz con una diferencia menor a 0.1%. Las presiones de la estructura principal se comparan además en las pruebas automáticas (npm test).</p>
@@ -277,7 +339,30 @@
       <tbody id="tabla-casos"></tbody>
     </table>
   </section>
+  <p class="firma">Desarrollo: ISHERVEL · <span id="firma-version"></span></p>
 </main>
+  <dialog id="dlg-edificio" aria-labelledby="dlg-edificio-titulo">
+    <div class="dlg-cabeza">
+      <h2 id="dlg-edificio-titulo">Cargas en altura y efecto dinámico</h2>
+      <button type="button" id="ed-cerrar" class="cerrar">Cerrar</button>
+    </div>
+    <div id="ed-pestanas" class="botones-chicos" role="group" aria-label="Vista">
+      <button type="button" data-vista="cargas" aria-pressed="true">Cargas en altura</button>
+      <button type="button" data-vista="dinamico" aria-pressed="false">Efecto dinámico</button>
+      <button type="button" data-vista="vortices" aria-pressed="false">Vórtices (planta)</button>
+    </div>
+    <div class="rejilla">
+      <div><label for="ed-v-theta">Dirección del viento</label><select id="ed-v-theta"><option value="0">0°, contra la fachada B</option><option value="90">90°, contra la fachada D</option></select></div>
+      <div id="ed-ctrl-cargas"><label for="ed-v-caso">Presión interior</label><select id="ed-v-caso"><option value="0">Cpi = -0.20</option><option value="1">Cpi = 0.00</option></select>
+        <div class="botones-chicos" style="margin-top:6px"><button type="button" id="ed-v-modo">Ver estático</button></div></div>
+      <div id="ed-ctrl-dinamico" hidden><label for="ed-v-viento">Viento</label><select id="ed-v-viento"><option value="servicio">Servicio (10 años)</option><option value="diseno">Diseño</option></select>
+        <div class="botones-chicos" style="margin-top:6px"><button type="button" id="ed-play">Pausa</button><button type="button" id="ed-otra">Otra ráfaga</button>
+          <select id="ed-vel" aria-label="Velocidad de reproducción" style="width:auto"><option value="1">×1</option><option value="4">×4</option><option value="10">×10</option></select></div></div>
+    </div>
+    <canvas id="ed-lienzo" width="960" height="560"></canvas>
+    <p class="nota">Cargas en altura: flechas por metro de altura en barlovento (empuje) y sotavento (succión); gráficas con el análisis estático (gris discontinuo) y el dinámico (azul). Efecto dinámico: simulación del primer modo con una ráfaga generada con el espectro del MDOC; las líneas de viento solo ilustran el perfil de velocidades, no son un cálculo de flujo. Vórtices: flujo 2D en planta a bajo Reynolds que muestra la estela de von Kármán; la revisión de diseño es la del inciso 4.4.9.</p>
+  </dialog>
+
 
 <!-- Scripts clásicos (no módulos): así la página abre con doble clic desde el disco. El orden importa. -->
 <script src="src/motor/errores.js"></script>
@@ -292,6 +377,7 @@
 <script src="src/motor/mapas.js"></script>
 <script src="src/motor/isotacas.js"></script>
 <script src="src/motor/marcos.js"></script>
+  <script src="src/motor/dinamico.js"></script>
 <script src="src/motor/cadena.js"></script>
 <script src="src/memoria/zip.js"></script>
 <script src="src/memoria/memoria.js"></script>
@@ -303,12 +389,17 @@
 <script src="src/interfaz/vista3d.js"></script>
 <script src="src/interfaz/presentacion.js"></script>
 <script src="src/interfaz/proyecto.js"></script>
+<script src="src/interfaz/simulacion.js"></script>
+<script src="src/interfaz/edificio3d.js"></script>
+<script src="src/interfaz/lbm.js"></script>
+<script src="src/interfaz/edificio.js"></script>
 <script>
 (function () {
   'use strict';
   const V = window.Viento;
   const { NoImplementado } = V.errores;
   document.getElementById('version').textContent = `${V.NORMA} · versión ${V.VERSION}`;
+  document.getElementById('firma-version').textContent = `versión ${V.VERSION}`;
 
   const cuerpo = document.getElementById('tabla-casos');
   const cuenta = { pasa: 0, falla: 0, pendiente: 0 };
@@ -348,6 +439,7 @@
   V.interfaz.iniciarPresiones();
   V.interfaz.iniciarPresentacion();
   V.interfaz.iniciarProyecto();
+  V.interfaz.iniciarEdificio();
 })();
 </script>
 </body>

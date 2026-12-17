@@ -169,4 +169,40 @@
     barlovento: { '0.5': [-0.3, 0.0], 1: [-0.1, 0.2], 2: [{ k: 0.7 }], 3: [{ k: 0.85 }], 6: [{ k: 1 }] },
     otra: { '0.5': [-0.3, 0.0], 1: [-0.3, 0.0], 2: [{ k: 1 }], 3: [{ k: 1 }], 6: [{ k: 1 }] },
   };
+
+  // ───────────── Etapa 7: análisis dinámico de edificios (inciso 4.4 y Apéndice 4B) ─────────────
+
+  /** Tabla 4.4.1 — Velocidad media: b̄ (escala de rugosidad) y α' (exponente), por categoría de terreno. */
+  V.datos.tabla441 = {
+    1: { b: 1.17, alfa: 0.1 },
+    2: { b: 1.0, alfa: 0.14 },
+    3: { b: 0.82, alfa: 0.19 },
+    4: { b: 0.61, alfa: 0.26 },
+  };
+
+  /** Tabla 4.4.2 — Turbulencia: d̄, ᾱ (escala de longitud), z0, zmín y zmáx en m, por categoría de terreno. */
+  V.datos.tabla442 = {
+    1: { d: 0.12, alfa: 0.44, z0: 0.001, zmin: 1, zmax: 200 },
+    2: { d: 0.17, alfa: 0.52, z0: 0.02, zmin: 2, zmax: 200 },
+    3: { d: 0.25, alfa: 0.61, z0: 0.2, zmin: 5, zmax: 200 },
+    4: { d: 0.39, alfa: 0.67, z0: 1.0, zmin: 10, zmax: 200 },
+  };
+
+  /** Tabla 4.4.3 — Relación de amortiguamiento estructural de edificios. */
+  V.datos.tabla443 = {
+    concreto: { zeta: 0.016, texto: 'Edificio de concreto reforzado o presforzado' },
+    acero: { zeta: 0.008, texto: 'Edificio de acero' },
+    mixto: { zeta: 0.013, texto: 'Estructura mixta de concreto y acero' },
+  };
+
+  /** Tabla 4.4.5 — Constantes de vórtices periódicos para prismas cuadrados; St del inciso 4.4.9.1. */
+  V.datos.tabla445prisma = { Car: 0.04, Kamax: 6.0, aL: 0.4, St: 0.12 };
+
+  /** Tabla B.4 — Límite de aceleración de edificios, en mili-g: a ln(n1,y) + c, válido para 0.20 <= n1,y <= 1.00 Hz. */
+  V.datos.tablaB4 = {
+    oficinas: { a: -4.35, c: 5.5, texto: 'Oficinas' },
+    residencial: { a: -2.36, c: 3.0, texto: 'Residencial' },
+    nMin: 0.2,
+    nMax: 1.0,
+  };
 })(globalThis.Viento = globalThis.Viento || {});

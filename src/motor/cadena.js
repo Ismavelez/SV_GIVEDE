@@ -5,7 +5,7 @@
 (function (V) {
   'use strict';
 
-  V.VERSION = '0.8.0';
+  V.VERSION = '0.9.1';
   V.NORMA = 'MDOC CFE Diseño por Viento 2020';
 
   /**

@@ -55,7 +55,7 @@
       ['Estructura', `Construcción cerrada de planta rectangular, techo a ${geo.techo === '2 aguas' ? 'dos aguas' : 'una agua'}`],
       ['Responsable', p.responsable || ''],
       ['Fecha', p.fecha || ''],
-      ['Programa', `App de viento MDOC 2020, versión ${V.VERSION}`],
+      ['Programa', `App de viento MDOC 2020, versión ${V.VERSION} (desarrollo: ISHERVEL)`],
     ] });
 
     // 1. Sitio
@@ -395,7 +395,7 @@ ${cuerpo}
 
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
     const pie = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}>` +
-      parrafo(`${runs(`${titulo} · App de viento MDOC 2020, versión ${V.VERSION} · Página `, { tam: 16, color: '5B6475' })}<w:r><w:rPr><w:color w:val="5B6475"/><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:color w:val="5B6475"/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>`, '<w:jc w:val="right"/>') +
+      parrafo(`${runs(`${titulo} · App de viento MDOC 2020, versión ${V.VERSION} · ISHERVEL · Página `, { tam: 16, color: '5B6475' })}<w:r><w:rPr><w:color w:val="5B6475"/><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:color w:val="5B6475"/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r><w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:fldChar w:fldCharType="end"/></w:r>`, '<w:jc w:val="right"/>') +
       '</w:ftr>';
     const documento = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${cuerpo}` +
       '<w:sectPr><w:footerReference w:type="default" r:id="rIdPie"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1134" w:right="1440" w:bottom="1134" w:left="1440" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>';
