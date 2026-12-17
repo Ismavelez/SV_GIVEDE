@@ -104,7 +104,9 @@
     $('btn-primeros').addEventListener('click', () => {
       caja.hidden = false;
       try { localStorage.removeItem(CLAVE); } catch { /* nada */ }
-      caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // El recuadro vive en la pantalla Sitio (0.10.0): si estás en otra pantalla, primero se va al Sitio
+      if (!/^#?(sitio|todo)?$/.test(location.hash)) location.hash = '#sitio';
+      requestAnimationFrame(() => caja.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     });
   }
 

@@ -426,7 +426,7 @@
   V.interfaz.iniciarCalculo = function () {
     llenarCiudades();
     llenarCategorias();
-    for (const el of document.querySelectorAll('#form-calculo input, #form-calculo select')) {
+    for (const el of document.querySelectorAll('#form-calculo input, #form-calculo select, #he, #H')) {
       el.addEventListener('input', calcular);
       el.addEventListener('change', calcular);
     }

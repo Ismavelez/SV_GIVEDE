@@ -143,6 +143,18 @@
    * a0 = mín(0.2 b, 0.2 d, h). area: área de afectación máxima en múltiplos de a0²; franja: proximidad al borde
    * en múltiplos de a0 (null = cualquiera; 'mas' = a más de a0). presion: 'empuje' o 'succion'. Límite KL·Cpe >= -3.0.
    */
+  // Tabla 4.3.9: techos a dos aguas en claros múltiples (θ = 0° y 180°). c y g se toman de la Tabla 4.3.4.
+  V.datos.tabla439 = { a: 0.70, s: -0.20, mMenor10: [-0.30, 0.20], mMayor10: [-0.50, 0.30] };
+
+  // Tabla 4.3.10: techos dentados en forma de sierra. [caso 1, caso 2] (un solo valor si no cambia).
+  V.datos.tabla4310 = {
+    a0: { a: [0.70], c: [-0.90], g: [-0.90], j: [-0.50, 0.20], m: [-0.50, 0.50], n: [-0.50, 0.30], x: [-0.30, 0.50], y: [-0.40], s: [-0.20] },
+    a180: { a: [-0.20], c: [-0.20, 0.20], g: [-0.30], j: [-0.20, 0.20], m: [-0.40], n: [-0.40], x: [-0.70], y: [-0.30], s: [0.70] },
+  };
+
+  // Tabla 4.3.7: factor de reducción Kr por parapetos.
+  V.datos.tabla437 = { hHasta25: { hp_h: [0.07, 0.10, 0.20], Kr: [1.0, 0.8, 0.5] }, hMayor25: { hp_D: [0.02, 0.03, 0.05], Kr: [1.0, 0.8, 0.5] } };
+
   V.datos.tabla436 = {
     MBA1: { caso: 1, presion: 'empuje', area: 0.25, franja: null, KL: 1.5 },
     CBC1: { caso: 2, presion: 'succion', area: 0.25, franja: 1, KL: 3.0 },

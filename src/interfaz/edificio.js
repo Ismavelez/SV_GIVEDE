@@ -55,7 +55,7 @@
 
   function leer() {
     const v = V.interfaz.ultimoViento;
-    if (!v) throw new EntradaInvalida('sitio', 'primero completa sin errores la velocidad de diseño (primera sección).');
+    if (!v) throw new EntradaInvalida('sitio', 'primero completa sin errores los datos de la pantalla Sitio.');
     const { VR, FT, categoria, msnm, tau } = v.entradas;
     return {
       VR, FT, categoria, msnm, tau,
@@ -78,6 +78,7 @@
       $('ed-resultados').hidden = false;
       $('ed-ver').disabled = false;
       $('ed-csv').disabled = false;
+      $('ed-excel').disabled = false;
       document.dispatchEvent(new CustomEvent('edificio-actualizado'));
     } catch (err) {
       if (!(err instanceof EntradaInvalida)) throw err;
@@ -85,6 +86,7 @@
       $('ed-resultados').hidden = true;
       $('ed-ver').disabled = true;
       $('ed-csv').disabled = true;
+      $('ed-excel').disabled = true;
       $('ed-error').textContent = `Revisa los datos. ${err.message}`;
       $('ed-error').hidden = false;
       if (dialogo.abierto) cerrarDialogo();
@@ -203,6 +205,17 @@
         cuerpo.append(celdas(document.createElement('tr'), [`${lc.theta}°`, 'Cubierta (casos 1 y 2)', `${fmt(z.desde, 2)} a ${Number.isFinite(z.hasta) ? fmt(z.hasta, 2) : 'el final'}`, `${fmt(z.caso1, 2)}; ${fmt(z.caso2, 2)}`, `${fmt(z.pe1, 2)}; ${fmt(z.pe2, 2)}`], ['', '', '', 'num', 'num succion']));
       }
     }
+  }
+
+  // ───────────── Excel ─────────────
+
+  function excel() {
+    if (!ultimo) return;
+    const v = V.interfaz.ultimoViento;
+    const titulo = $('pres-titulo').value.trim() || 'Edificio';
+    const pr = { titulo, responsable: $('pres-responsable').value.trim(), fecha: new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }),
+      e: ultimo.e, r: ultimo.r, entradas: v.entradas, resultado: { ...v.resultado, G: ultimo.r.G }, sitio: v.sitio };
+    V.interfaz.descargar(V.interfaz.nombreArchivo(`Tablas edificio ${titulo}`, 'xlsx'), V.libros.edificio(pr), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
 
   // ───────────── CSV para el programa de análisis ─────────────
@@ -743,6 +756,7 @@
     $('ed-niv-theta').addEventListener('change', pintarNiveles);
     $('ed-niv-caso').addEventListener('change', pintarNiveles);
     $('ed-csv').addEventListener('click', csv);
+    $('ed-excel').addEventListener('click', excel);
     $('ed-ejemplo5').addEventListener('click', cargarEjemplo5);
     $('ed-ver').addEventListener('click', abrirDialogo);
     $('ed-cerrar').addEventListener('click', cerrarDialogo);

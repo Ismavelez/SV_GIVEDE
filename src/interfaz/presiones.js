@@ -201,7 +201,8 @@
     const grupo = res.grupos.find((g) => g.clave === $('grupo-elem').value);
     const a0s = [...new Set(res.direcciones.map((d) => fmt(d.a0)))];
     $('elementos-a0').textContent = `a0 = mín(0.2b, 0.2d, h) = ${a0s.join(' / ')} m; D = ${fmt(res.D)} m; h/D = ${fmt(res.hD, 3)}` +
-      (res.hD > 1 ? ' (mayor que 1: muros laterales con MLA3 a MLA5).' : ' (hasta 1: muros laterales con MLA1 y MLA2).');
+      (res.hD > 1 ? ' (mayor que 1: muros laterales con MLA3 a MLA5).' : ' (hasta 1: muros laterales con MLA1 y MLA2).') +
+      (res.Kr && res.Kr.relacion > 0 ? ` Parapeto: ${res.Kr.texto}, Kr = ${fmt(res.Kr.Kr, 3)} (Tabla 4.3.7).` : '');
     const { maxE, maxS } = extremosElementos(res, grupo);
     $('elementos-resumen').textContent = `${grupo.titulo}. Máximo empuje: ${fmt(maxE.v)} Pa (${maxE.donde}). Máxima succión: ${fmt(maxS.v)} Pa (${maxS.donde}).`;
     for (const d of res.direcciones) salida.append(tablaElementos(d, grupo));
@@ -230,10 +231,31 @@
     document.dispatchEvent(new CustomEvent('presiones-actualizadas'));
   }
 
+  /** Tabla de aleros (nave de un claro y claros múltiples). */
+  function pintarAleros(aleros, idCaja = 'aleros-caja', idTabla = 'aleros-tabla') {
+    $(idCaja).hidden = !aleros.length;
+    const cuerpo = $(idTabla);
+    cuerpo.replaceChildren();
+    for (const a of aleros) {
+      for (const f of a.filas) {
+        f.cpeArriba.forEach((c, i) => {
+          const tr = document.createElement('tr');
+          celda(tr, `${a.theta}°${f.cpeArriba.length > 1 ? `, techo caso ${i + 1}` : ''}`);
+          celda(tr, `Muro ${f.muro} (${f.papel})`);
+          celda(tr, fmt(c), 'num');
+          celda(tr, fmt(f.cpeAbajo), 'num');
+          for (const v of [f.principal[i], f.recubrimientos[i], f.borde[i]]) celda(tr, fmt(v), 'num').classList.add(v >= 0 ? 'empuje' : 'succion');
+          cuerpo.append(tr);
+        });
+      }
+    }
+  }
+
   function calcular() {
     const salida = $('presiones-salida');
     salida.replaceChildren();
     calcularElementos(null);
+    pintarAleros([]);
     $('presiones-error').hidden = true;
     $('presiones-resumen').textContent = '';
     const v = V.interfaz.ultimoViento;
@@ -245,7 +267,7 @@
     }
     try {
       const e = v.entradas;
-      const geo = { largo: num('largo'), ancho: num('ancho'), he: e.he, H: e.H, techo: $('techo').value };
+      const geo = { largo: num('largo'), ancho: num('ancho'), he: e.he, H: e.H, techo: $('techo').value, hp: num('hp') || 0 };
       const viento = { VR: e.VR, FT: e.FT, G: v.resultado.G, categoria: e.categoria };
       const perm = permeabilidad();
       areasAutomaticas(geo);
@@ -256,7 +278,10 @@
       $('presiones-resumen').textContent = `Máximo empuje: ${fmt(maxE.v)} Pa (${maxE.donde}). Máxima succión: ${fmt(maxS.v)} Pa (${maxS.donde}).`;
       for (const d of res.direcciones) salida.append(tablaDireccion(d, res.qh));
       const elementos = calcularElementos(geo, viento, perm);
-      publicar({ geo, viento, perm, areas, principal: res, elementos });
+      const vuelo = num('alero') || 0;
+      const aleros = V.multiples.alerosNave(res, vuelo);
+      pintarAleros(aleros);
+      publicar({ geo, viento, perm, areas, principal: res, elementos, aleros });
     } catch (err) {
       calcularElementos(null);
       publicar(null);
@@ -267,6 +292,9 @@
   }
 
   V.interfaz = V.interfaz || {};
+  V.interfaz.tablaElementos = tablaElementos;
+  V.interfaz.extremosElementos = extremosElementos;
+  V.interfaz.pintarAleros = pintarAleros;
   V.interfaz.iniciarPresiones = function () {
     for (const el of document.querySelectorAll('#form-presiones input, #form-presiones select, #grupo-elem')) {
       el.addEventListener('input', calcular);

@@ -294,12 +294,12 @@
   // ───────────── Elementos secundarios, recubrimientos y anclajes ─────────────
 
   /** KL·Cpe con el KL de la zona: solo amplifica la presión del signo que indica la Tabla 4.3.6; límite −3.0. */
-  function cpeLocal(Cpe, ref) {
+  function cpeLocal(Cpe, ref, KL = null) {
     if (!ref) return Cpe;
     const t = T().tabla436[ref];
     const aplica = t.presion === 'empuje' ? Cpe > 0 : Cpe < 0;
     if (!aplica) return Cpe;
-    return Math.max(t.KL * Cpe, T().tabla436.limiteKLCpe);
+    return Math.max((KL ?? t.KL) * Cpe, T().tabla436.limiteKLCpe);
   }
 
   /** Fila de la tabla de elementos: una zona de afectación local (ref de Tabla 4.3.6) o el resto de la superficie. */
@@ -403,7 +403,27 @@
       return { theta, d: dp.d, b: dp.b, a0, Cpi: dp.Cpi, fuenteCpi: dp.fuenteCpi, pi, superficies: sup };
     });
 
-    return { geometria: geo, qh, D, hD, grupos, direcciones, tabla436: t436 };
+    // Parapetos (Tabla 4.3.7): con γ < 10°, el KL de CBA1, CBA2 y CBC1 se multiplica por Kr (solo donde KL > 1).
+    let Kr = { Kr: 1, relacion: 0, texto: 'sin parapeto' };
+    if (g.hp && V.multiples) {
+      Kr = V.multiples.factorKr(g.hp, geo.href, D);
+      if (geo.gamma >= 10) Kr = { ...Kr, Kr: 1, texto: `${Kr.texto}; no aplica: γ = ${geo.gamma.toFixed(1)}° (solo techos con γ < 10°)` };
+      if (Kr.Kr < 1) {
+        for (const d of direcciones) {
+          for (const su of d.superficies) {
+            if (su.tipo !== 'techo') continue;
+            for (const f of su.filas) {
+              if (f.ref && V.multiples.ZONAS_KR.includes(f.ref) && f.KL > 1) {
+                f.Kr = Kr.Kr;
+                f.donde += ` (KL × Kr = ${f.KL} × ${Kr.Kr.toFixed(2)})`;
+                f.KL = f.KL * Kr.Kr;
+              }
+            }
+          }
+        }
+      }
+    }
+    return { geometria: geo, qh, D, hD, grupos, direcciones, tabla436: t436, Kr };
   }
 
   function fmtM(x) {
@@ -412,7 +432,7 @@
 
   /** pe = KL·Cpe·KA·Kra·qz (KA = 1) para cada Cpe de la fila, y pz = pe − pi para cada pi. */
   function presionesFila(f, Kra, pi) {
-    const pe = f.Cpe.map((c) => cpeLocal(c, f.ref) * Kra * f.qz);
+    const pe = f.Cpe.map((c) => cpeLocal(c, f.ref, f.KL) * Kra * f.qz);
     return { pe, pz: pe.map((p) => pi.map((x) => p - x)) };
   }
 

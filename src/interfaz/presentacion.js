@@ -119,6 +119,7 @@
       permeabilidad: p.perm,
       principal: p.principal,
       elementos: p.elementos,
+      aleros: p.aleros,
       marcos: modeloMarcos,
       imagenesDireccion: figurasPorDireccion(p.principal),
       imagenSitio: await V.interfaz.figuraMapa(),
@@ -145,6 +146,11 @@
     descargar(nombreArchivo(`Memoria ${pr.titulo}`, 'docx'), bytes, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   }
 
+  async function excel() {
+    const pr = await proyecto();
+    descargar(nombreArchivo(`Tablas ${pr.titulo}`, 'xlsx'), V.libros.nave(pr), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+
   function sap() {
     if (!modeloMarcos) return;
     const titulo = $('pres-titulo').value.trim() || 'Nave';
@@ -155,6 +161,8 @@
   // ───────────── Arranque ─────────────
 
   V.interfaz = V.interfaz || {};
+  V.interfaz.descargar = descargar;
+  V.interfaz.nombreArchivo = nombreArchivo;
   V.interfaz.iniciarPresentacion = function () {
     for (const id of ['v3-theta', 'v3-cpi', 'v3-caso', 'v3-marcos']) $(id).addEventListener('change', () => { if (id === 'v3-theta') actualizar(); else dibujar(); });
     for (const id of ['pres-sep', 'pres-apoyos']) {
@@ -164,6 +172,7 @@
     $('btn-pdf').addEventListener('click', memoriaPdf);
     $('btn-word').addEventListener('click', memoriaWord);
     $('btn-sap').addEventListener('click', sap);
+    $('btn-excel').addEventListener('click', excel);
     $('v3-vistas').addEventListener('click', (ev) => {
       const b = ev.target.closest('button[data-giro]');
       if (!b) return;

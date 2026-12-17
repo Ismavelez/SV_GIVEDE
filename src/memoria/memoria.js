@@ -40,24 +40,10 @@
    *   {titulo, png: Uint8Array, ancho, alto}; las de dirección van con la tabla de su dirección)
    * @returns {object[]} bloques
    */
-  function construir(p) {
-    const B = [];
-    const e = p.entradas, r = p.resultado, s = p.sitio, P = p.principal;
-    const geo = P.geometria;
+  /** Secciones 1 y 2 de toda memoria: sitio, velocidad de diseño y presión dinámica de base. */
+  function sitioYVelocidad(B, h1, p, qh) {
+    const e = p.entradas, r = p.resultado, s = p.sitio;
     const t422 = V.datos.tabla422[e.categoria];
-    let n1 = 0;
-    const h1 = (texto) => B.push({ t: 'h1', texto: `${++n1}. ${texto}` });
-
-    B.push({ t: 'titulo', texto: 'Memoria de cálculo de cargas por viento' });
-    B.push({ t: 'subtitulo', texto: p.titulo || 'Nave industrial' });
-    B.push({ t: 'tabla', clase: 'datos', cab: null, filas: [
-      ['Norma', V.NORMA],
-      ['Estructura', `Construcción cerrada de planta rectangular, techo a ${geo.techo === '2 aguas' ? 'dos aguas' : 'una agua'}`],
-      ['Responsable', p.responsable || ''],
-      ['Fecha', p.fecha || ''],
-      ['Programa', `App de viento MDOC 2020, versión ${V.VERSION} (desarrollo: ISHERVEL)`],
-    ] });
-
     // 1. Sitio
     h1('Datos del sitio');
     const filasSitio = [['Sitio', s.nombre || 'Capturado por el usuario']];
@@ -88,7 +74,97 @@
     B.push({ t: 'formula', texto: `G = 0.392 Omega / (273 + tau) = 0.392 (${fmt(r.Omega, 2)}) / (273 + ${fmt(e.tau, 1)}) = **${fmt(r.G, 4)}**` });
     B.push({ t: 'p', texto: 'Presión dinámica de base (ecuación 4.3.1), con V_{D} en km/h:' });
     B.push({ t: 'formula', texto: `q_{z} = 0.047 G V_{D}^{2} = 0.047 (${fmt(r.G, 4)}) (${fmt(r.VD, 2)})^{2} = **${fmt(r.qz, 2)} Pa** (${fmt(r.qz / 9.80665, 2)} kgf/m^{2})` });
-    if (Math.abs(P.qh - r.qz) > 1e-6) B.push({ t: 'p', texto: `Para las presiones se usa q_{z} a la altura h: ${fmt(P.qh, 2)} Pa.` });
+    if (Math.abs(qh - r.qz) > 1e-6) B.push({ t: 'p', texto: `Para las presiones se usa q_{z} a la altura h: ${fmt(qh, 2)} Pa.` });
+  }
+
+  /** Sección de elementos secundarios, recubrimientos y anclajes. */
+  function seccionElementos(B, h1, El) {
+    // 5. Elementos secundarios, recubrimientos y anclajes
+    {
+      h1('Presiones en elementos secundarios, recubrimientos y anclajes');
+      B.push({ t: 'p', texto: `Inciso 4.3.5.1.1 y Tabla 4.3.6. p_{e} = C_{pe} K_{A} K_{L} K_{ra} q_{z} con K_{A} = 1 (lado conservador). K_{ra} = 1 para elementos secundarios (largueros, montenes) y 1.5 para recubrimientos y sus anclajes; el mismo K_{ra} multiplica la presión interior. a_{0} = mínimo de 0.2b, 0.2d y h = ${[...new Set(El.direcciones.map((d) => fmt(d.a0, 2)))].join(' / ')} m. h/D = ${fmt(El.hD, 3)}.` });
+      if (El.Kr && El.Kr.Kr < 1) B.push({ t: 'p', texto: `Parapeto (Tabla 4.3.7): ${El.Kr.texto}, K_{r} = ${fmt(El.Kr.Kr, 3)}. Multiplica el K_{L} de las zonas CBA1, CBA2 y CBC1 del techo.` });
+      else if (El.Kr && El.Kr.relacion > 0) B.push({ t: 'p', texto: `Parapeto (Tabla 4.3.7): ${El.Kr.texto}; K_{r} = 1.` });
+      B.push({ t: 'p', texto: 'Cada franja con K_{L} mayor que 1 aplica solo a elementos cuya área tributaria no pase del área máxima indicada; los demás usan la fila con K_{L} = 1. K_{L} multiplica solo la presión del signo que indica la Tabla 4.3.6, y K_{L} C_{pe} no baja de -3.0.' });
+      for (const g of El.grupos) {
+        B.push({ t: 'h2', texto: `${g.titulo}` });
+        for (const d of El.direcciones) {
+          const pi = d.pi[g.clave];
+          B.push({ t: 'p', texto: `**Viento a ${d.theta} grados.** p_{i} = C_{pi} K_{ra} q_{z} = ${pi.map((x) => fmt(x, 2)).join(' y ')} Pa.` });
+          const cab = ['Superficie', 'Zona (Tabla 4.3.6)', 'Área máx. (m^{2})', 'C_{pe}', 'K_{L}', 'p_{e} (Pa)', ...d.Cpi.map((c) => `p_{z}, C_{pi} = ${fmt(c, 2)} (Pa)`)];
+          const filas = [];
+          for (const su of d.superficies) {
+            for (const f of su.filas) {
+              const { pe, pz } = V.cerradas.presionesFila(f, g.Kra, pi);
+              f.Cpe.forEach((cpe, i) => filas.push([nombreSuperficie(su), `${f.ref ? f.ref + ': ' : ''}${f.donde}${f.franja ? ', ancho ' + fmt(f.franja, 2) + ' m' : ''}`,
+                f.areaMax ? `hasta ${fmt(f.areaMax, 1)}` : 'cualquiera', fmt(cpe, 3), fmt(f.KL, 1), fmt(pe[i], 2), ...pz[i].map((v) => fmt(v, 2))]));
+            }
+          }
+          B.push({ t: 'tabla', cab, filas, numericas: 3 });
+        }
+      }
+    }
+  }
+
+  /** Sección de marcos y sus cargas. */
+  function seccionMarcos(B, h1, M) {
+    // 6. Marcos
+    {
+      h1('Cargas de viento en los marcos transversales');
+      B.push({ t: 'p', texto: `${M.marcos.length} marcos a cada ${fmt(M.separacion, 3)} m; los marcos extremos llevan medio ancho tributario. Apoyos ${M.apoyos}. Las presiones netas de la estructura principal se multiplican por el ancho tributario y se aplican normales a cada superficie como cargas distribuidas en kN/m (Y horizontal, positivo del muro 1 al muro 3; Z vertical, positivo hacia arriba). Las zonas que cambian a lo largo de la nave se promedian en el ancho tributario de cada marco.` });
+      B.push({ t: 'lista', items: M.notas });
+      const im = Math.floor((M.marcos.length - 1) / 2);
+      B.push({ t: 'p', texto: `Patrones de carga y resultantes en el marco ${im + 1} (x = ${fmt(M.marcos[im].x, 2)} m, ancho tributario ${fmt(M.marcos[im].trib, 3)} m):` });
+      B.push({ t: 'tabla', cab: ['Patrón', 'Descripción', 'F_{y} (kN)', 'F_{z} (kN)'], numericas: 2, filas: M.patrones.map((pt) => {
+        const rr = V.marcos.resultantes(M, pt.nombre, im);
+        return [pt.nombre, pt.descripcion, fmt(rr.Fy, 2), fmt(rr.Fz, 2)];
+      }) });
+      const nombreBarra = (b) => (b.tipo === 'columna' ? (b.muro ? `Columna del muro ${b.muro}` : 'Columna o cara vertical') : 'Trabe');
+      const filas = [];
+      for (const pt of M.patrones) {
+        for (const c of M.cargas) {
+          const b = M.barras[c.barra - 1];
+          if (c.patron !== pt.nombre || b.marco !== im) continue;
+          const I = M.nudos[b.i - 1], J = M.nudos[b.j - 1];
+          const L = Math.hypot(J.y - I.y, J.z - I.z);
+          filas.push([pt.nombre, `${nombreBarra(b)} ${b.id} (${fmt(I.y, 2)}, ${fmt(I.z, 2)}) a (${fmt(J.y, 2)}, ${fmt(J.z, 2)})`, c.dir, `${fmt(c.a * L, 2)} a ${fmt(c.b * L, 2)}`, fmt(c.w, 3)]);
+        }
+      }
+      B.push({ t: 'p', texto: `Cargas distribuidas en el marco ${im + 1}. La distancia se mide a lo largo de la barra desde su primer nudo (coordenadas y, z en m). El archivo de SAP2000 trae las de todos los marcos.` });
+      B.push({ t: 'tabla', cab: ['Patrón', 'Barra', 'Dirección', 'De a (m)', 'w (kN/m)'], filas, numericas: 4 });
+    }
+  }
+
+  /** Sección de aleros (Figura 4.3.2): presión neta, positiva hacia abajo. */
+  function seccionAleros(B, h1, aleros) {
+    h1('Aleros');
+    B.push({ t: 'p', texto: `Vuelo de los aleros sobre los muros 1 y 3: ${fmt(aleros[0].vuelo, 2)} m. Inciso 4.3.5.1 (Figura 4.3.2): en la cara inferior del alero actúa el C_{pe} del muro que está debajo y en la superior el del techo. La presión neta es p_{arriba} - p_{abajo}, positiva hacia abajo; no lleva presión interior. Para recubrimientos se usa K_{ra} = 1.5 y, en la franja del borde, K_{L} = 2.0 (CBA2) sobre la succión de arriba.` });
+    const filas = [];
+    for (const a of aleros) for (const f of a.filas) {
+      f.cpeArriba.forEach((c, i) => filas.push([`${a.theta}`, `muro ${f.muro} (${f.papel})`, fmt(c, 3), fmt(f.cpeAbajo, 3), fmt(f.principal[i], 2), fmt(f.recubrimientos[i], 2), fmt(f.borde[i], 2)]));
+    }
+    B.push({ t: 'tabla', cab: ['Viento (grados)', 'Alero', 'C_{pe} arriba', 'C_{pe} abajo', 'Neta, estructura (Pa)', 'Neta, recubrimiento (Pa)', 'Neta, borde K_{L} (Pa)'], filas, numericas: 2 });
+  }
+
+  function construir(p) {
+    const B = [];
+    const e = p.entradas, r = p.resultado, s = p.sitio, P = p.principal;
+    const geo = P.geometria;
+    const t422 = V.datos.tabla422[e.categoria];
+    let n1 = 0;
+    const h1 = (texto) => B.push({ t: 'h1', texto: `${++n1}. ${texto}` });
+
+    B.push({ t: 'titulo', texto: 'Memoria de cálculo de cargas por viento' });
+    B.push({ t: 'subtitulo', texto: p.titulo || 'Nave industrial' });
+    B.push({ t: 'tabla', clase: 'datos', cab: null, filas: [
+      ['Norma', V.NORMA],
+      ['Estructura', `Construcción cerrada de planta rectangular, techo a ${geo.techo === '2 aguas' ? 'dos aguas' : 'una agua'}`],
+      ['Responsable', p.responsable || ''],
+      ['Fecha', p.fecha || ''],
+      ['Programa', `App de viento MDOC 2020, versión ${V.VERSION} (desarrollo: ISHERVEL)`],
+    ] });
+
+    sitioYVelocidad(B, h1, p, P.qh);
 
     // 3. Geometría y permeabilidad
     h1('Geometría y permeabilidad');
@@ -128,57 +204,9 @@
     const ext = extremosPrincipal(P);
     B.push({ t: 'p', texto: `**Resumen.** Máximo empuje: ${fmt(ext.maxE.v, 2)} Pa (${ext.maxE.donde}). Máxima succión: ${fmt(ext.maxS.v, 2)} Pa (${ext.maxS.donde}).` });
 
-    // 5. Elementos secundarios, recubrimientos y anclajes
-    if (p.elementos) {
-      const El = p.elementos;
-      h1('Presiones en elementos secundarios, recubrimientos y anclajes');
-      B.push({ t: 'p', texto: `Inciso 4.3.5.1.1 y Tabla 4.3.6. p_{e} = C_{pe} K_{A} K_{L} K_{ra} q_{z} con K_{A} = 1 (lado conservador). K_{ra} = 1 para elementos secundarios (largueros, montenes) y 1.5 para recubrimientos y sus anclajes; el mismo K_{ra} multiplica la presión interior. a_{0} = mínimo de 0.2b, 0.2d y h = ${[...new Set(El.direcciones.map((d) => fmt(d.a0, 2)))].join(' / ')} m. h/D = ${fmt(El.hD, 3)}.` });
-      B.push({ t: 'p', texto: 'Cada franja con K_{L} mayor que 1 aplica solo a elementos cuya área tributaria no pase del área máxima indicada; los demás usan la fila con K_{L} = 1. K_{L} multiplica solo la presión del signo que indica la Tabla 4.3.6, y K_{L} C_{pe} no baja de -3.0.' });
-      for (const g of El.grupos) {
-        B.push({ t: 'h2', texto: `${g.titulo}` });
-        for (const d of El.direcciones) {
-          const pi = d.pi[g.clave];
-          B.push({ t: 'p', texto: `**Viento a ${d.theta} grados.** p_{i} = C_{pi} K_{ra} q_{z} = ${pi.map((x) => fmt(x, 2)).join(' y ')} Pa.` });
-          const cab = ['Superficie', 'Zona (Tabla 4.3.6)', 'Área máx. (m^{2})', 'C_{pe}', 'K_{L}', 'p_{e} (Pa)', ...d.Cpi.map((c) => `p_{z}, C_{pi} = ${fmt(c, 2)} (Pa)`)];
-          const filas = [];
-          for (const su of d.superficies) {
-            for (const f of su.filas) {
-              const { pe, pz } = V.cerradas.presionesFila(f, g.Kra, pi);
-              f.Cpe.forEach((cpe, i) => filas.push([nombreSuperficie(su), `${f.ref ? f.ref + ': ' : ''}${f.donde}${f.franja ? ', ancho ' + fmt(f.franja, 2) + ' m' : ''}`,
-                f.areaMax ? `hasta ${fmt(f.areaMax, 1)}` : 'cualquiera', fmt(cpe, 3), fmt(f.KL, 1), fmt(pe[i], 2), ...pz[i].map((v) => fmt(v, 2))]));
-            }
-          }
-          B.push({ t: 'tabla', cab, filas, numericas: 3 });
-        }
-      }
-    }
-
-    // 6. Marcos
-    if (p.marcos) {
-      const M = p.marcos;
-      h1('Cargas de viento en los marcos transversales');
-      B.push({ t: 'p', texto: `${M.marcos.length} marcos a cada ${fmt(M.separacion, 3)} m; los marcos extremos llevan medio ancho tributario. Apoyos ${M.apoyos}. Las presiones netas de la estructura principal se multiplican por el ancho tributario y se aplican normales a cada superficie como cargas distribuidas en kN/m (Y horizontal, positivo del muro 1 al muro 3; Z vertical, positivo hacia arriba). Las zonas que cambian a lo largo de la nave se promedian en el ancho tributario de cada marco.` });
-      B.push({ t: 'lista', items: M.notas });
-      const im = Math.floor((M.marcos.length - 1) / 2);
-      B.push({ t: 'p', texto: `Patrones de carga y resultantes en el marco ${im + 1} (x = ${fmt(M.marcos[im].x, 2)} m, ancho tributario ${fmt(M.marcos[im].trib, 3)} m):` });
-      B.push({ t: 'tabla', cab: ['Patrón', 'Descripción', 'F_{y} (kN)', 'F_{z} (kN)'], numericas: 2, filas: M.patrones.map((pt) => {
-        const rr = V.marcos.resultantes(M, pt.nombre, im);
-        return [pt.nombre, pt.descripcion, fmt(rr.Fy, 2), fmt(rr.Fz, 2)];
-      }) });
-      const nombreBarra = (b) => (b.tipo === 'columna' ? `Columna del muro ${b.muro}` : 'Trabe');
-      const filas = [];
-      for (const pt of M.patrones) {
-        for (const c of M.cargas) {
-          const b = M.barras[c.barra - 1];
-          if (c.patron !== pt.nombre || b.marco !== im) continue;
-          const I = M.nudos[b.i - 1], J = M.nudos[b.j - 1];
-          const L = Math.hypot(J.y - I.y, J.z - I.z);
-          filas.push([pt.nombre, `${nombreBarra(b)} ${b.id} (${fmt(I.y, 2)}, ${fmt(I.z, 2)}) a (${fmt(J.y, 2)}, ${fmt(J.z, 2)})`, c.dir, `${fmt(c.a * L, 2)} a ${fmt(c.b * L, 2)}`, fmt(c.w, 3)]);
-        }
-      }
-      B.push({ t: 'p', texto: `Cargas distribuidas en el marco ${im + 1}. La distancia se mide a lo largo de la barra desde su primer nudo (coordenadas y, z en m). El archivo de SAP2000 trae las de todos los marcos.` });
-      B.push({ t: 'tabla', cab: ['Patrón', 'Barra', 'Dirección', 'De a (m)', 'w (kN/m)'], filas, numericas: 4 });
-    }
+    if (p.elementos) seccionElementos(B, h1, p.elementos);
+    if (p.aleros && p.aleros.length) seccionAleros(B, h1, p.aleros);
+    if (p.marcos) seccionMarcos(B, h1, p.marcos);
 
     // 7. Notas
     h1('Notas');
@@ -448,5 +476,5 @@ ${cuerpo}
     ]);
   }
 
-  V.memoria = { construir, html, docx, fragmentos, textoPlano, fmt, describirPermeabilidad, limpiar };
+  V.memoria = { construir, sitioYVelocidad, seccionElementos, seccionMarcos, seccionAleros, html, docx, fragmentos, textoPlano, fmt, describirPermeabilidad, limpiar };
 })(globalThis.Viento = globalThis.Viento || {});
