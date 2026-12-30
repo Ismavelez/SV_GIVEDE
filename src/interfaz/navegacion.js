@@ -14,7 +14,7 @@
   /** Estructuras del menú. Las que tienen pasos se recorren con la barra de pasos; estado = sello de validación. */
   const ESTRUCTURAS = [
     {
-      id: 'naves', titulo: 'Naves y construcciones cerradas', inciso: '4.3.5.1', sello: 'Validado con el Sistema Viento', estado: 'ok',
+      id: 'naves', titulo: 'Naves y construcciones cerradas', inciso: '4.3.5.1 y 4.3.5.2', sello: 'Validado con el Sistema Viento y SAP2000', estado: 'ok',
       pasos: [
         { id: 'presiones', titulo: 'Geometría y presiones' },
         { id: 'recubrimientos', titulo: 'Recubrimientos y anclajes' },
@@ -22,7 +22,7 @@
       ],
     },
     {
-      id: 'multiples', titulo: 'Naves de claros múltiples', inciso: '4.3.5.3', sello: 'Validación en curso', estado: 'curso',
+      id: 'multiples', titulo: 'Naves de claros múltiples', inciso: '4.3.5.3', sello: 'Validado con el Sistema Viento y SAP2000', estado: 'ok',
       pasos: [
         { id: 'presiones', titulo: 'Geometría y presiones' },
         { id: 'recubrimientos', titulo: 'Recubrimientos y anclajes' },
@@ -30,16 +30,51 @@
       ],
     },
     {
-      id: 'aislados', titulo: 'Cubiertas aisladas y toldos', inciso: '4.3.5.5 y 4.3.5.6', sello: 'Validación en curso', estado: 'curso',
+      id: 'aislados', titulo: 'Cubiertas aisladas y toldos', inciso: '4.3.5.5 y 4.3.5.6', sello: 'Validado con el Sistema Viento y SAP2000', estado: 'ok',
       pasos: [
         { id: 'presiones', titulo: 'Geometría y presiones' },
+        { id: 'presentacion', titulo: 'Memoria, Excel y SAP2000' },
+      ],
+    },
+    {
+      id: 'letreros', titulo: 'Letreros y muros aislados', inciso: '4.3.5.8', sello: 'Validado con el Sistema Viento y SAP2000', estado: 'ok',
+      pasos: [
+        { id: 'presiones', titulo: 'Geometría y presiones' },
+        { id: 'presentacion', titulo: 'Memoria, Excel y SAP2000' },
+      ],
+    },
+    {
+      id: 'silos', titulo: 'Silos y tanques cilíndricos', inciso: '4.3.5.9', sello: 'Comparado con el Sistema Viento (4 diferencias de criterio documentadas)', estado: 'ok',
+      pasos: [
+        { id: 'presiones', titulo: 'Geometría y presiones' },
+        { id: 'presentacion', titulo: 'Memoria y Excel' },
+      ],
+    },
+    {
+      id: 'chimeneas', titulo: 'Chimeneas y estructuras de soporte', inciso: '4.3.5.11 y 4.4', sello: 'Validado con el Sistema Viento y SAP2000', estado: 'ok',
+      pasos: [
+        { id: 'presiones', titulo: 'Geometría y fuerzas' },
+        { id: 'presentacion', titulo: 'Memoria, Excel y SAP2000' },
+      ],
+    },
+    {
+      id: 'elementos', titulo: 'Elementos individuales y banderas', inciso: '4.3.5.10 y 4.3.5.14', sello: 'Comparado con el Sistema Viento (diferencias de criterio documentadas)', estado: 'ok',
+      pasos: [
+        { id: 'calculo', titulo: 'Datos y fuerzas' },
+        { id: 'presentacion', titulo: 'Memoria y Excel' },
+      ],
+    },
+    {
+      id: 'torres', titulo: 'Torres y anuncios espectaculares', inciso: '4.3.5.12, 4.3.5.13 y 4.4.5', sello: 'Comparado con el Sistema Viento y SAP2000 (diferencias de criterio documentadas)', estado: 'ok',
+      pasos: [
+        { id: 'calculo', titulo: 'Datos y fuerzas' },
         { id: 'presentacion', titulo: 'Memoria, Excel y SAP2000' },
       ],
     },
     { id: 'edificio', titulo: 'Edificio alto', inciso: '4.4', sello: 'Validado con el Ejemplo 5 del MDOC', estado: 'ok', pasos: [] },
   ];
   /** Estructuras que vienen en la etapa 6 y en lo que falta de la 7 (aparecen en el menú, desactivadas). */
-  const PROXIMAS = ['Letreros y muros aislados', 'Chimeneas, silos y tanques', 'Torres y otras estructuras'];
+  const PROXIMAS = [];
   const OTRAS = { sitio: 'Sitio', validacion: 'Validación', acerca: 'Acerca de', todo: 'Todo en una página' };
 
   /** Normaliza la dirección: '' → sitio; 'naves' → su primer paso. Devuelve { ruta, estructura, paso }. */

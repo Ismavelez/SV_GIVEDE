@@ -11,7 +11,7 @@
   'use strict';
   const { EntradaInvalida } = V.errores;
 
-  const CLAVES = { msnm: 'msnm', 10: 'P10', 50: 'P50', 200: 'P200' };
+  const CLAVES = { msnm: 'msnm', 10: 'P10', 50: 'P50', 200: 'P200', Q5: 'Q5', Q15: 'Q15' };
   const decodificados = {};
   const enCurso = {};
 
@@ -61,7 +61,7 @@
   /** Deja listo un mapa ('msnm', 10, 50 o 200). Devuelve una promesa. */
   async function cargar(cual) {
     const clave = CLAVES[cual];
-    if (!clave) throw new EntradaInvalida('mapa', `no existe el mapa "${cual}"; usa msnm, 10, 50 o 200`);
+    if (!clave) throw new EntradaInvalida('mapa', `no existe el mapa "${cual}"; usa msnm, 10, 50, 200, Q5 o Q15`);
     if (decodificados[clave]) return decodificados[clave];
     if (!enCurso[clave]) {
       enCurso[clave] = (async () => {
@@ -174,7 +174,17 @@
     };
   }
 
+  /** Velocidad regional óptima por coordenadas: mapa de Q = 5 (Figura 4.2.5) o Q = 15 (Figura 4.2.4). Requiere el mapa cargado. */
+  function optimaPorCoordenadas(lon, lat, Q) {
+    validarCoordenadas(lon, lat);
+    const v = valor(`Q${Q}`, lon, lat);
+    if (!v) throw new EntradaInvalida('coordenadas', 'el punto cae en el mar o fuera del territorio cubierto por los mapas');
+    return { VR: v.valor, Q, completo: v.completo,
+      fuenteVR: `Mapa de velocidades regionales óptimas con Q = ${Q} (Figura ${Q === 15 ? '4.2.4' : '4.2.5'}), interpolado en ${lat.toFixed(4)}°, ${lon.toFixed(4)}°` };
+  }
+
   V.mapas = {
+    optimaPorCoordenadas,
     cargar,
     valor,
     celdaSistemaViento,

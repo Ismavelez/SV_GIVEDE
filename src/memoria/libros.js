@@ -98,7 +98,7 @@
   /** Libro de la nave de un claro. pr: el objeto de la memoria (presentacion.js). */
   function nave(pr) {
     const P = pr.principal, geo = P.geometria;
-    const hojas = [hojaSitio(pr, `Nave de un claro, techo a ${geo.techo === '2 aguas' ? 'dos aguas' : 'una agua'}`, [
+    const hojas = [hojaSitio(pr, `Nave de un claro, ${V.cerradas.ESPECIAL(geo) ? V.cerradas.NOMBRE_TECHO[geo.techo] : `techo a ${geo.techo === '2 aguas' ? 'dos aguas' : 'una agua'}`}`, [
       ['Altura de referencia h', n(geo.href, 3), 'm', 'Figura 4.3.2'],
       ['qz(h)', n(P.qh, 2), 'Pa', 'Ec. 4.3.1'],
       ['Largo', n(geo.largo, 3), 'm'], ['Ancho', n(geo.ancho, 3), 'm'], ['he', n(geo.he, 3), 'm'], ['H', n(geo.H, 3), 'm'],
@@ -116,7 +116,8 @@
       filas.push([`${MURO[d.sotavento.muro]}, sotavento`, 'todo el muro', n(d.sotavento.Cpe, 3), 1, n(P.qh, 2), ...pz(d.sotavento.pz)]);
       for (const l of d.laterales) for (const z of l.zonas) filas.push([`${MURO[l.muro]}, lateral`, `${z.desde.toFixed(2)} a ${Number.isFinite(z.hasta) ? z.hasta.toFixed(2) : 'final'} m`, n(z.Cpe, 3), n(l.KA, 3), n(P.qh, 2), ...pz(z.pz)]);
       for (const z of d.techo.zonas) for (const c of [0, 1]) filas.push([`Techo, caso ${c + 1}`, `${z.desde.toFixed(2)} a ${Number.isFinite(z.hasta) ? z.hasta.toFixed(2) : 'final'} m`, n(c ? z.caso2 : z.caso1, 3), n(d.techo.KA, 3), n(P.qh, 2), ...pz(z.pz[c])]);
-      for (const cb of d.techo.cubiertas) for (const c of cb.caso1 === cb.caso2 ? [0] : [0, 1]) filas.push([`${cb.nombre}${cb.caso1 === cb.caso2 ? '' : ', caso ' + (c + 1)}`, cb.fuente, n(c ? cb.caso2 : cb.caso1, 3), n(d.techo.KA, 3), n(P.qh, 2), ...pz(cb.pz[c])]);
+      for (const cb of d.techo.cubiertas) if (cb.zonas) for (const z of cb.zonas) for (const c of [0, 1]) filas.push([`${cb.nombre}, caso ${c + 1}`, `${n(z.desde, 2)} a ${n(z.hasta, 2)} m`, n(c ? z.caso2 : z.caso1, 3), n(d.techo.KA, 3), n(P.qh, 2), ...pz(z.pz[c])]);
+      for (const cb of d.techo.cubiertas.filter((x) => !x.zonas)) for (const c of cb.caso1 === cb.caso2 ? [0] : [0, 1]) filas.push([`${cb.nombre}${cb.caso1 === cb.caso2 ? '' : ', caso ' + (c + 1)}`, cb.fuente, n(c ? cb.caso2 : cb.caso1, 3), n(d.techo.KA, 3), n(P.qh, 2), ...pz(cb.pz[c])]);
       filas.push([]);
     }
     hojas.push({ nombre: 'Estructura principal', filas, encabezados: enc });

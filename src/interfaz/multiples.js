@@ -208,6 +208,7 @@
   function redibujar() {
     if (!ultimo) return;
     dibujar($('cm-lienzo'), ultimo.res, { theta: Number($('cm-theta').value), k: Number($('cm-cpi').value || 0), caso: Number($('cm-caso').value) });
+    V.escenas3d.mostrar($('cm-3d'), V.escenas3d.multiples(ultimo.res, Number($('cm-theta').value), Number($('cm-cpi').value || 0), Number($('cm-caso').value)));
   }
 
   function opcionesCpi() {
@@ -239,6 +240,7 @@
     $('cm-salida').replaceChildren();
     $('cm-error').hidden = true;
     $('cm-resumen').textContent = '';
+    $('cm-avisos').replaceChildren();
     $('cm-geo').textContent = '';
     $('cm-marcos-resumen').textContent = '';
     V.interfaz.pintarAleros([], 'cm-aleros-caja', 'cm-aleros-tabla');
@@ -251,7 +253,8 @@
       const viento = { VR: e.VR, FT: e.FT, G: v.resultado.G, categoria: e.categoria };
       const g = { forma: $('cm-forma').value, claros: num('cm-n'), claro: num('cm-claro'), largo: num('cm-largo'), he: num('cm-he'), H: num('cm-H'), hp: num('cm-hp') || 0, vuelo: num('cm-alero') || 0 };
       const res = V.multiples.calcular(g, viento, perm, num('cm-sep'));
-      const elem = V.multiples.elementos(res);
+      // Con velocidad óptima, los recubrimientos y elementos secundarios usan la VR de periodo fijo (Comentarios 4.3.5.1).
+      const elem = V.multiples.elementos(e.VRfijo ? V.multiples.calcular(g, { ...viento, VR: e.VRfijo }, perm, num('cm-sep')) : res);
       const modelo = V.multiples.modelo(res, { separacion: num('cm-sep'), apoyos: $('cm-apoyos').value });
       ultimo = { res, elem, modelo, viento, perm };
       const geo = res.geometria;
@@ -259,6 +262,11 @@
         (geo.forma === 'sierra' && geo.n === 2 ? ' Con 2 claros, el segundo se toma como último claro (x, y, s de la Tabla 4.3.10).' : '');
       const { maxE, maxS } = extremos(res);
       $('cm-resumen').textContent = `Máximo empuje: ${fmt(maxE.v)} Pa (${maxE.donde}). Máxima succión: ${fmt(maxS.v)} Pa (${maxS.donde}).`;
+      for (const a of res.avisos || []) {
+        const li = document.createElement('li');
+        li.textContent = a;
+        $('cm-avisos').append(li);
+      }
       for (const d of res.direcciones) $('cm-salida').append(tablaDireccion(d, res.qh));
       V.interfaz.pintarAleros(res.aleros, 'cm-aleros-caja', 'cm-aleros-tabla');
       $('cm-marcos-resumen').textContent = `${modelo.marcos.length} marcos a cada ${fmt(modelo.separacion, 3)} m, ${modelo.nudos.length} nudos, ${modelo.barras.length} barras, ${modelo.patrones.length} patrones de carga.`;
@@ -294,7 +302,7 @@
       fecha: new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }),
       sitio: v.sitio, entradas: v.entradas, resultado: v.resultado,
       multiples: ultimo.res, elementos: ultimo.elem, marcos: ultimo.modelo, permTexto: textoPermeabilidad(ultimo.perm),
-      figuras: figuras(), imagenSitio: await V.interfaz.figuraMapa(),
+      figuras: figuras(), figura3d: V.escenas3d.figura(V.escenas3d.multiples(ultimo.res, 0, 0, 0), 'Figura: vista 3D con la presión sobre cada superficie (azul: empuje; naranja: succión).'), imagenSitio: await V.interfaz.figuraMapa(),
     };
   }
 
@@ -331,7 +339,9 @@
       ? 'Dientes de sierra (Figura 4.3.10): cada claro baja de H, del lado del muro 1, a h_{e}; entre claros hay una cara vertical que mira al muro 1. El muro 1 mide H y el muro 3 mide h_{e}. Las letras a, c, g, j, m, n, x, y, s son las de la Tabla 4.3.10.'
       : 'Dos aguas en cada claro (Figura 4.3.9): las letras a, c, g, m y s son las de la Tabla 4.3.9; c y g se toman de la Tabla 4.3.4 con h/d y gamma del claro. Con viento a 180 grados las letras se invierten en forma simétrica.' });
     h1('Presiones de diseño en la estructura principal');
+    if (R.avisos && R.avisos.length) B.push({ t: 'lista', titulo: 'Avisos:', items: R.avisos });
     B.push({ t: 'p', texto: 'Inciso 4.3.5.3. Con viento normal a las cumbreras (0 y 180 grados) los C_{pe} vienen de la Tabla 4.3.9 o 4.3.10 y los de los muros laterales de la Tabla 4.3.3. Con viento paralelo (90 y 270 grados) el techo usa la Tabla 4.3.4(b) más -0.05(n - 1) de 0 a 1h desde la arista de barlovento (n hasta 4), y los muros las Tablas 4.3.2 y 4.3.3. p_{e} = C_{pe} K_{A} q_{z}; p_{z} = p_{e} - p_{i}. K_{A} (Tabla 4.3.5) con el área tributaria de cada agua en un marco; muros de barlovento y sotavento con K_{A} = 1; las caras verticales de los dientes de sierra usan el K_{A} de las aguas.' });
+    if (p.figura3d) B.push({ t: 'imagen', ...p.figura3d });
     for (const d of R.direcciones) {
       B.push({ t: 'h2', texto: `Viento a ${d.theta} grados` });
       const fig = p.figuras.find((f) => f.theta === d.theta);
@@ -356,7 +366,7 @@
     const { maxE, maxS } = extremos(R);
     B.push({ t: 'p', texto: `**Resumen.** Máximo empuje: ${fmt(maxE.v)} Pa (${maxE.donde}). Máxima succión: ${fmt(maxS.v)} Pa (${maxS.donde}).` });
     V.memoria.seccionElementos(B, h1, p.elementos);
-    B.push({ t: 'p', texto: 'En el techo, los factores de presión local y los coeficientes se determinan como si fuera plano y horizontal (inciso 4.3.5.3): Tabla 4.3.4(b) más -0.05(n - 1) de 0 a 1h, en todas las direcciones.' });
+    B.push({ t: 'p', texto: 'En el techo, las zonas de los factores de presión local se trazan como si fuera plano y horizontal (inciso 4.3.5.3). Los coeficientes son la envolvente de dos criterios: el techo como plano, con la Tabla 4.3.4(b) más -0.05(n - 1) de 0 a 1h en todas las direcciones (como el Sistema Viento), y, con viento normal a las cumbreras (0 y 180 grados), el C_{pe} de cada agua o cara con la Tabla 4.3.9 o 4.3.10, que es lo que pide el inciso 4.3.5.3. Diseña cada lámina con la fila más desfavorable que le corresponda.' });
     if (R.aleros.length) V.memoria.seccionAleros(B, h1, R.aleros);
     V.memoria.seccionMarcos(B, h1, p.marcos);
     h1('Notas');

@@ -106,17 +106,185 @@
 
   // ───────────── Geometría ─────────────
 
-  /** Revisa la geometría y calcula la inclinación γ del techo, en grados. */
+  /** Techos de la app: 1 y 2 aguas (inciso 4.3.5.1), 4 aguas (Figura 4.3.2, Tablas 4.3.2 y 4.3.4(c)), techo horizontal con
+   *  extremos inclinados (inciso 4.3.5.2) y con cuatro extremos inclinados (como el Sistema Viento). */
+  const TECHOS = ['1 agua', '2 aguas', '4 aguas', 'extremos', '4 extremos'];
+  const NOMBRE_TECHO = { '1 agua': 'una agua', '2 aguas': 'dos aguas', '4 aguas': 'cuatro aguas',
+    'extremos': 'techo horizontal con extremos inclinados', '4 extremos': 'techo horizontal con cuatro extremos inclinados' };
+  const rad = (gr) => (gr * Math.PI) / 180, gra = (r) => (r * 180) / Math.PI;
+
+  /**
+   * Revisa la geometría y calcula la inclinación γ del techo, en grados.
+   * 4 aguas: γ sale de H, he y el ancho; γ' (inclinación de las cabeceras) es dato: gammaT.
+   * extremos: B y S son las longitudes inclinadas de los extremos de los muros 1 y 3 (como el Sistema Viento):
+   *   sen γ = (H - he) / B.  4 extremos: γ y γ' son datos (faldones de los muros largos y de las cabeceras).
+   */
   function geometria(g) {
     const largo = val.positivo('largo', g.largo);
     const ancho = val.positivo('ancho', g.ancho);
     const he = val.positivo('he', g.he);
     const H = val.positivo('H', g.H);
     if (H < he) throw new EntradaInvalida('H', `la cumbrera (${H} m) no puede ser más baja que el alero (${he} m)`);
-    if (g.techo !== '1 agua' && g.techo !== '2 aguas') throw new EntradaInvalida('techo', `debe ser "1 agua" o "2 aguas"`);
-    const recorrido = g.techo === '2 aguas' ? ancho / 2 : ancho;
-    const gamma = (Math.atan((H - he) / recorrido) * 180) / Math.PI;
-    return { largo, ancho, he, H, techo: g.techo, gamma, href: V.velocidad.alturaReferencia(he, H) };
+    if (!TECHOS.includes(g.techo)) throw new EntradaInvalida('techo', `debe ser uno de: ${TECHOS.join(', ')}`);
+    const geo = { largo, ancho, he, H, techo: g.techo, href: V.velocidad.alturaReferencia(he, H) };
+    const dz = H - he;
+    if (g.techo === '1 agua' || g.techo === '2 aguas') {
+      const recorrido = g.techo === '2 aguas' ? ancho / 2 : ancho;
+      geo.gamma = gra(Math.atan(dz / recorrido));
+      return geo;
+    }
+    if (dz <= 0) throw new EntradaInvalida('H', 'en este techo la altura máxima H debe ser mayor que la del alero he');
+    if (g.techo === '4 aguas') {
+      geo.gamma = gra(Math.atan(dz / (ancho / 2)));
+      const gT = val.positivo("inclinación de las cabeceras γ'", g.gammaT);
+      if (gT >= 90) throw new EntradaInvalida("inclinación de las cabeceras γ'", 'debe ser menor de 90°');
+      geo.gammaT = gT;
+      geo.cT = dz / Math.tan(rad(gT));
+      if (2 * geo.cT > largo + 1e-9) throw new EntradaInvalida("inclinación de las cabeceras γ'", `con ${gT}° las cabeceras miden ${(geo.cT).toFixed(2)} m cada una y no caben en el largo de ${largo} m`);
+      geo.yB = ancho / 2;
+    } else if (g.techo === 'extremos') {
+      const B = val.positivo('longitud inclinada B', g.B);
+      const S = val.positivo('longitud inclinada S', g.S);
+      if (dz > B + 1e-9 || dz > S + 1e-9) throw new EntradaInvalida('longitud inclinada B o S', `debe ser mayor que la altura del techo H - he = ${dz.toFixed(2)} m`);
+      geo.B = B; geo.S = S;
+      geo.gamma = gra(Math.asin(Math.min(1, dz / B)));
+      geo.gammaS = gra(Math.asin(Math.min(1, dz / S)));
+      geo.Bh = Math.sqrt(Math.max(0, B * B - dz * dz));
+      geo.Sh = Math.sqrt(Math.max(0, S * S - dz * dz));
+      if (geo.Bh + geo.Sh > ancho + 1e-9) throw new EntradaInvalida('longitud inclinada B o S', `los dos extremos (${(geo.Bh + geo.Sh).toFixed(2)} m en planta) no caben en el ancho de ${ancho} m`);
+    } else {
+      const ga = val.positivo('inclinación γ', g.gamma);
+      const gT = val.positivo("inclinación de las cabeceras γ'", g.gammaT);
+      if (ga >= 90 || gT >= 90) throw new EntradaInvalida('inclinación', 'debe ser menor de 90°');
+      geo.gamma = ga; geo.gammaT = gT;
+      geo.yB = dz / Math.tan(rad(ga));
+      geo.cT = dz / Math.tan(rad(gT));
+      if (2 * geo.yB > ancho + 1e-9) throw new EntradaInvalida('inclinación γ', `con ${ga}° los faldones miden ${geo.yB.toFixed(2)} m en planta y no caben en el ancho de ${ancho} m`);
+      if (2 * geo.cT > largo + 1e-9) throw new EntradaInvalida("inclinación de las cabeceras γ'", `con ${gT}° las cabeceras miden ${geo.cT.toFixed(2)} m en planta y no caben en el largo de ${largo} m`);
+    }
+    return geo;
+  }
+
+  const ESPECIAL = (geo) => geo.techo === '4 aguas' || geo.techo === 'extremos' || geo.techo === '4 extremos';
+
+  /** Caras del techo especial (puntos [x, y, z]), con su clave: L1 y L3 (faldones de los muros 1 y 3), E2 y E4 (cabeceras), C (parte horizontal). */
+  function carasTecho(geo) {
+    const { largo: L, ancho: W, he, H } = geo;
+    if (geo.techo === 'extremos') {
+      return [
+        { cara: 'L1', poli: [[0, 0, he], [L, 0, he], [L, geo.Bh, H], [0, geo.Bh, H]] },
+        { cara: 'C', poli: [[0, geo.Bh, H], [L, geo.Bh, H], [L, W - geo.Sh, H], [0, W - geo.Sh, H]] },
+        { cara: 'L3', poli: [[0, W - geo.Sh, H], [L, W - geo.Sh, H], [L, W, he], [0, W, he]] },
+      ].filter((c) => area3(c.poli) > 1e-9);
+    }
+    const c = geo.cT, y = geo.yB;
+    return [
+      { cara: 'L1', poli: [[0, 0, he], [L, 0, he], [L - c, y, H], [c, y, H]] },
+      { cara: 'L3', poli: [[0, W, he], [c, W - y, H], [L - c, W - y, H], [L, W, he]] },
+      { cara: 'E2', poli: [[0, 0, he], [c, y, H], [c, W - y, H], [0, W, he]] },
+      { cara: 'E4', poli: [[L, 0, he], [L, W, he], [L - c, W - y, H], [L - c, y, H]] },
+      { cara: 'C', poli: [[c, y, H], [L - c, y, H], [L - c, W - y, H], [c, W - y, H]] },
+    ].map((f) => ({ ...f, poli: sinRepetidos(f.poli) })).filter((f) => f.poli.length >= 3 && area3(f.poli) > 1e-9);
+  }
+  function sinRepetidos(p) {
+    return p.filter((q, i) => { const r = p[(i + 1) % p.length]; return Math.hypot(q[0] - r[0], q[1] - r[1], q[2] - r[2]) > 1e-9; });
+  }
+  function area3(p) {
+    let ax = 0, ay = 0, az = 0;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      ax += a[1] * b[2] - a[2] * b[1]; ay += a[2] * b[0] - a[0] * b[2]; az += a[0] * b[1] - a[1] * b[0];
+    }
+    return Math.hypot(ax, ay, az) / 2;
+  }
+
+  /** Cara del techo especial sobre el punto (x, y) de la planta. */
+  function caraEn(geo, x, y) {
+    const { largo: L, ancho: W } = geo;
+    if (geo.techo === 'extremos') return y < geo.Bh - 1e-9 ? 'L1' : y > W - geo.Sh + 1e-9 ? 'L3' : 'C';
+    const tg = Math.tan(rad(geo.gamma)), tt = Math.tan(rad(geo.gammaT)), dz = geo.H - geo.he;
+    const alt = [['L1', y * tg], ['L3', (W - y) * tg], ['E2', x * tt], ['E4', (L - x) * tt], ['C', dz]];
+    alt.sort((a, b) => a[1] - b[1]);
+    return alt[0][0];
+  }
+
+  /** Altura del techo especial en el punto (x, y) de la planta. */
+  function alturaTechoEn(geo, x, y) {
+    const { largo: L, ancho: W, he, H } = geo;
+    if (geo.techo === 'extremos') {
+      if (y < geo.Bh) return he + (H - he) * (y / geo.Bh);
+      if (y > W - geo.Sh) return he + (H - he) * ((W - y) / geo.Sh);
+      return H;
+    }
+    const tg = Math.tan(rad(geo.gamma)), tt = Math.tan(rad(geo.gammaT));
+    return he + Math.min(H - he, y * tg, (W - y) * tg, x * tt, (L - x) * tt);
+  }
+
+  /** Muro de cabecera (en x = 0 o x = largo) del techo especial. */
+  function cabeceraEspecial(geo, x) {
+    const { ancho: W, he, H } = geo;
+    if (geo.techo === 'extremos') return sinRepetidos([[x, 0, 0], [x, W, 0], [x, W, he], [x, W - geo.Sh, H], [x, geo.Bh, H], [x, 0, he]]);
+    return [[x, 0, 0], [x, W, 0], [x, W, he], [x, 0, he]];
+  }
+
+  /**
+   * Techo especial para una dirección. Cara que da al viento: θ = 0° L1, 180° L3, 90° E2, 270° E4; la opuesta es de
+   * sotavento y las otras dos son transversales (CT); la parte horizontal C lleva los valores de sotavento (inciso 4.3.5.2).
+   * Con la inclinación de barlovento menor de 10° (o extremos inclinados con viento paralelo a la cumbrera) todo el techo
+   * se trata con las zonas de la Tabla 4.3.4(b), a lo largo del viento.
+   */
+  const BARL = { 0: 'L1', 180: 'L3', 90: 'E2', 270: 'E4' };
+  const OPUESTA = { L1: 'L3', L3: 'L1', E2: 'E4', E4: 'E2' };
+  function anguloCara(geo, cara) {
+    if (geo.techo === 'extremos') return cara === 'L3' ? geo.gammaS : geo.gamma;
+    return cara === 'E2' || cara === 'E4' ? geo.gammaT : geo.gamma;
+  }
+  function techoEspecial(geo, theta, d, b, KA, conCasos, qh) {
+    const normal = theta === 0 || theta === 180;
+    const presentes = new Set(carasTecho(geo).map((c) => c.cara));
+    const cb = BARL[theta];
+    const gw = geo.techo === 'extremos' && !normal ? 0 : anguloCara(geo, cb);
+    const hd = geo.href / d, bd = b / d;
+    const techo = { tipo: '', KA, zonas: [], cubiertas: [], especial: true, gammaBarlovento: gw };
+    if (gw < 10) {
+      techo.tipo = geo.techo === 'extremos' && !normal
+        ? 'Tabla 4.3.4(b): con viento paralelo a la cumbrera las zonas B, C y S son cubiertas transversales (inciso 4.3.5.2)'
+        : `Tabla 4.3.4(b), inclinación de barlovento menor de 10° (${gw.toFixed(1)}°)`;
+      techo.zonas = zonasTecho434b(geo.href, d, d).map((zn) => conCasos(zn, KA));
+      return techo;
+    }
+    techo.tipo = 'Tablas 4.3.4(a) y 4.3.4(c) por cara' + (geo.techo === 'extremos' ? ' (inciso 4.3.5.2)' : '');
+    const caras = [...presentes];
+    const sot = OPUESTA[cb];
+    const trans = caras.filter((c) => c !== cb && c !== sot && c !== 'C');
+    const a = cpeCubiertaBarlovento(gw, hd);
+    if (presentes.has(cb)) techo.cubiertas.push(conCasos({ nombre: 'Cubierta de barlovento (CB)', clave: 'CB', caras: [cb], fuente: 'Tabla 4.3.4(a)', angulo: gw, caso1: a.caso1, caso2: a.caso2 }, KA));
+    const csCaras = [sot, 'C'].filter((c) => presentes.has(c));
+    if (csCaras.length) {
+      const c = cpeCubiertaSotavento(gw, hd, bd); // mismo γ que la de barlovento (inciso 4.3.5.2)
+      techo.cubiertas.push(conCasos({ nombre: presentes.has('C') ? 'Cubierta de sotavento y parte horizontal (CS)' : 'Cubierta de sotavento (CS)', clave: 'CS', caras: csCaras, fuente: 'Tabla 4.3.4(c)', angulo: gw, caso1: c, caso2: c }, KA));
+    }
+    if (trans.length) {
+      const gt = anguloCara(geo, trans[0]);
+      if (gt >= 10) {
+        const c = cpeCubiertaSotavento(gt, hd, bd);
+        techo.cubiertas.push(conCasos({ nombre: 'Cubiertas transversales (CT)', clave: 'CT', caras: trans, fuente: 'Tabla 4.3.4(c)', angulo: gt, caso1: c, caso2: c }, KA));
+      } else {
+        const zonas = zonasTecho434b(geo.href, d, d).map((zn) => conCasos(zn, KA));
+        techo.cubiertas.push({ nombre: 'Cubiertas transversales (CT)', clave: 'CT', caras: trans, fuente: 'Tabla 4.3.4(b)', angulo: gt, zonas, caso1: zonas[0].caso1, caso2: zonas[0].caso2, pe: zonas[0].pe, pz: zonas[0].pz });
+      }
+    }
+    void qh;
+    return techo;
+  }
+
+  /** Presión neta del techo especial en la cara dada, a la distancia s del borde de barlovento. */
+  function presionTechoEspecial(t, cara, s, caso, k) {
+    const valor = (x) => x.pz[caso][k];
+    const enZ = (zonas) => { for (const z of zonas) if (s <= z.hasta + 1e-9) return valor(z); return valor(zonas[zonas.length - 1]); };
+    if (t.zonas.length) return enZ(t.zonas);
+    const c = t.cubiertas.find((x) => x.caras.includes(cara)) || t.cubiertas[t.cubiertas.length - 1];
+    return c.zonas ? enZ(c.zonas) : valor(c);
   }
 
   /** Qué muro hace qué papel en cada dirección. */
@@ -129,7 +297,7 @@
 
   /** Altura máxima del muro de barlovento (donde la presión es mayor). */
   function alturaMuro(geo, muro) {
-    if (muro === 2 || muro === 4) return geo.H; // cabecera: hasta la cumbrera
+    if (muro === 2 || muro === 4) return geo.techo === '4 aguas' || geo.techo === '4 extremos' ? geo.he : geo.H; // cabecera: hasta la cumbrera
     if (geo.techo === '1 agua' && muro === 3) return geo.H; // muro alto de techo a una agua
     return geo.he;
   }
@@ -216,7 +384,11 @@
       const dir = DIRECCIONES[theta];
       const d = dir.normal ? geo.ancho : geo.largo; // dimensión paralela al viento
       const b = dir.normal ? geo.largo : geo.ancho; // dimensión normal al viento
-      const cpeSot = cpeSotavento({ normal: dir.normal, gamma: geo.gamma, db: d / b });
+      // Techos a 4 aguas (y 4 extremos): fila de la Tabla 4.3.2 con la inclinación de la cara de barlovento en ambas direcciones.
+      const cuatro = geo.techo === '4 aguas' || geo.techo === '4 extremos';
+      const cpeSot = cuatro
+        ? cpeSotavento({ normal: true, gamma: anguloCara(geo, BARL[theta]), db: d / b })
+        : cpeSotavento({ normal: dir.normal, gamma: geo.gamma, db: d / b });
       const { cpi, fuente: fuenteCpi } = coeficientesCpi(perm, dir, theta, geo, cpeSot);
       const pi = cpi.map((c) => c * qh);
       const netas = (pe) => pi.map((p) => pe - p);
@@ -254,7 +426,9 @@
         pe: [zn.caso1 * KA * qh, zn.caso2 * KA * qh],
         pz: [netas(zn.caso1 * KA * qh), netas(zn.caso2 * KA * qh)],
       });
-      if (!dir.normal) {
+      if (ESPECIAL(geo)) {
+        Object.assign(techo, techoEspecial(geo, theta, d, b, factorKA(areas.techo), conCasos, qh));
+      } else if (!dir.normal) {
         const KA = factorKA(areas.techo);
         techo.tipo = 'Tabla 4.3.4(b), viento paralelo a la cumbrera';
         techo.KA = KA;
@@ -287,9 +461,43 @@
       resultados.push({ theta, d, b, Cpi: cpi, pi, fuenteCpi, barlovento, sotavento, laterales, techo });
     }
 
-    return { geometria: geo, qh, direcciones: resultados };
+    const avisos = limitacionesEstatico({ tipo: 'cerrada', H: geo.H, D: Math.min(geo.largo, geo.ancho), gamma: Math.max(geo.gamma || 0, geo.gammaT || 0), FT: viento.FT });
+    return { geometria: geo, qh, direcciones: resultados, avisos };
   }
 
+
+
+  // ───────────── Limitaciones del análisis estático (inciso 4.3.1) ─────────────
+
+  /**
+   * Avisos del inciso 4.3.1. El análisis estático es para estructuras Tipo 1: λ = H/D <= 5, periodo de 1 s o menos y
+   * altura menor que 200 m. El periodo no hace falta calcularlo si se cumplen todas las condiciones a) a e).
+   * @param {{tipo:'cerrada'|'multiples'|'aislado'|'toldo', H:number, D:number, gamma:number, FT?:number, claro?:number}} e
+   * @returns {string[]}
+   */
+  function limitacionesEstatico({ tipo, H, D, gamma, FT = 1, claro = null }) {
+    const avisos = [];
+    const lambda = H / D;
+    const f = (x, n = 2) => (Math.round(x * 10 ** n) / 10 ** n).toString();
+    if (H >= 200) avisos.push(`La altura de ${f(H)} m no es menor que 200 m: el análisis estático no aplica (inciso 4.3.1 c).`);
+    if (lambda > 5) {
+      avisos.push(`λ = H/D = ${f(lambda)} pasa de 5: la estructura no es Tipo 1 y el análisis estático no aplica (inciso 4.3.1 a); se requiere el análisis dinámico (inciso 4.4).`);
+      return avisos;
+    }
+    const falla = [];
+    if (H > 15) falla.push(`la altura H = ${f(H)} m pasa de 15 m`);
+    if (FT > 1) falla.push(`el sitio está expuesto (FT = ${f(FT, 3)})`);
+    const lmax = tipo === 'aislado' || tipo === 'toldo' ? 1 : 4;
+    if (lambda >= lmax) falla.push(`λ = H/D = ${f(lambda)} no es menor que ${lmax}`);
+    if (tipo === 'toldo' && claro !== null && claro > 5) falla.push(`el vuelo de ${f(claro)} m pasa de 5 m`);
+    const gmax = tipo === 'toldo' ? 5 : tipo === 'multiples' ? 60 : 20;
+    const fuera = tipo === 'multiples' ? gamma >= gmax : gamma > gmax + 1e-9;
+    if (fuera) falla.push(`la pendiente de ${f(gamma, 1)}° ${tipo === 'multiples' ? 'no es menor que' : 'pasa de'} ${gmax}°`);
+    if (falla.length) {
+      avisos.push(`Inciso 4.3.1: ${falla.join('; ')}. Para usar el análisis estático, verifica que el periodo fundamental de la estructura sea de 1 s o menos (y λ <= 5); si pasa de 1 s, se requiere el análisis dinámico (inciso 4.4).`);
+    }
+    return avisos;
+  }
 
   // ───────────── Elementos secundarios, recubrimientos y anclajes ─────────────
 
@@ -378,7 +586,7 @@
       if (t.zonas.length) {
         // Viento paralelo a la cumbrera, o techo con γ < 10° (se trata como plano, nota 5): franjas en la arista de barlovento.
         const z0 = [t.zonas[0].caso1, t.zonas[0].caso2];
-        if (geo.gamma < 10) techo.push(fila({ ref: 'CBC1', a0, donde: 'esquinas de barlovento', Cpe: z0, qz: qh }));
+        if ((t.especial ? t.gammaBarlovento : geo.gamma) < 10) techo.push(fila({ ref: 'CBC1', a0, donde: 'esquinas de barlovento', Cpe: z0, qz: qh }));
         techo.push(fila({ ref: 'CBA2', a0, donde: 'franja junto al borde de barlovento', Cpe: z0, qz: qh }));
         techo.push(fila({ ref: 'CBA1', a0, donde: 'franja junto al borde de barlovento', Cpe: z0, qz: qh }));
         for (const zn of t.zonas) {
@@ -386,10 +594,14 @@
         }
       } else {
         for (const c of t.cubiertas) {
+          if (c.zonas) {
+            for (const zn of c.zonas) techo.push(fila({ a0, donde: `${c.nombre.toLowerCase()}, de ${fmtM(zn.desde)} a ${fmtM(zn.hasta)} m (Tabla 4.3.4(b))`, Cpe: [zn.caso1, zn.caso2], qz: qh, desde: zn.desde, hasta: zn.hasta }));
+            continue;
+          }
           const esCB = c.fuente === 'Tabla 4.3.4(a)';
           const Cpe = c.caso1 === c.caso2 ? [c.caso1] : [c.caso1, c.caso2];
           // CB: franja en el alero de barlovento. CS: franja junto a la cumbrera (en una agua con viento a 180°, el alero alto).
-          const borde = esCB ? 'franja junto al alero de barlovento' : geo.techo === '1 agua' ? 'franja junto al alero alto (borde de barlovento)' : 'franja junto a la cumbrera';
+          const borde = esCB ? 'franja junto al alero de barlovento' : geo.techo === '1 agua' ? 'franja junto al alero alto (borde de barlovento)' : c.clave === 'CT' ? 'franja junto a la arista superior' : 'franja junto a la cumbrera';
           const [r2, r1] = esCB ? ['CBA2', 'CBA1'] : ['CSA4', 'CSA3'];
           techo.push(fila({ ref: r2, a0, donde: borde, Cpe, qz: qh, extra: `, ${c.nombre.charAt(0).toLowerCase() + c.nombre.slice(1)}` }));
           techo.push(fila({ ref: r1, a0, donde: borde, Cpe, qz: qh, extra: `, ${c.nombre.charAt(0).toLowerCase() + c.nombre.slice(1)}` }));
@@ -438,6 +650,7 @@
 
   V.cerradas = {
     factorKA,
+    limitacionesEstatico,
     cpeSotavento,
     zonasLateral,
     cpeLateralEn,
@@ -445,6 +658,15 @@
     cpeCubiertaBarlovento,
     cpeCubiertaSotavento,
     geometria,
+    TECHOS,
+    NOMBRE_TECHO,
+    ESPECIAL,
+    carasTecho,
+    caraEn,
+    alturaTechoEn,
+    cabeceraEspecial,
+    presionTechoEspecial,
+    anguloCara,
     coeficientesCpi,
     presionesEstructuraPrincipal,
     presionesElementos,

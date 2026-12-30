@@ -54,7 +54,9 @@
       ['Altitud', `${fmt(e.msnm, 0)} msnm (${s.fuenteMsnm || ''})`],
       ['Temperatura media anual de las mínimas, tau', `${fmt(e.tau, 1)} °C`],
       ['Categoría de terreno', `${e.categoria}: ${V.datos.tabla421[e.categoria]} (Tabla 4.2.1)`],
-      ['Topografía local', `sitio ${s.topografia || 'normal'}, F_{T} = ${fmt(e.FT, 3)} (Tabla 4.2.3)`],
+      ['Topografía local', s.topo
+        ? `${s.topo.tipo === 'terraplen' ? 'terraplén' : 'promontorio'}: H_{t} = ${fmt(s.topo.Ht, 2)} m, L_{u} = ${fmt(s.topo.Lu, 2)} m, X_{t} = ${fmt(s.topo.Xt, 2)} m, z_{t} = ${fmt(s.topo.zt, 2)} m; H_{t}/(2L_{u}) = ${fmt(s.topo.r, 3)}, L_{1} = ${fmt(s.topo.L1, 2)} m, L_{2} = ${fmt(s.topo.L2, 2)} m, ${s.topo.zona}; F_{T} = ${fmt(e.FT, 3)} (inciso 4.2.4, ecuación ${s.topo.ecuacion})`
+        : `sitio ${s.topografia || 'normal'}, F_{T} = ${fmt(e.FT, 3)} (Tabla 4.2.3)`],
     );
     B.push({ t: 'tabla', clase: 'datos', cab: null, filas: filasSitio });
     if (s.avisos && s.avisos.length) B.push({ t: 'lista', titulo: 'Avisos sobre el sitio:', items: s.avisos });
@@ -62,8 +64,12 @@
 
     // 2. Velocidad y presión dinámica
     h1('Velocidad de diseño y presión dinámica de base');
-    B.push({ t: 'p', texto: 'Altura de referencia (Figura 4.3.2), promedio de las alturas de alero y cumbrera:' });
-    B.push({ t: 'formula', texto: `h = (h_{e} + H) / 2 = (${fmt(e.he, 3)} + ${fmt(e.H, 3)}) / 2 = **${fmt(r.href, 3)} m**` });
+    if (p.alturaRef) {
+      B.push({ t: 'p', texto: p.alturaRef });
+    } else {
+      B.push({ t: 'p', texto: 'Altura de referencia (Figura 4.3.2), promedio de las alturas de alero y cumbrera:' });
+      B.push({ t: 'formula', texto: `h = (h_{e} + H) / 2 = (${fmt(e.he, 3)} + ${fmt(e.H, 3)}) / 2 = **${fmt(r.href, 3)} m**` });
+    }
     B.push({ t: 'p', texto: `Factor de exposición (inciso 4.2.3, Tabla 4.2.2, categoría ${e.categoria}: c = ${fmt(t422.c, 3)}, alfa = ${fmt(t422.alfa, 3)}, delta = ${fmt(t422.delta, 0)} m):` });
     B.push({ t: 'formula', texto: r.href <= 10
       ? `F_{rz} = c = **${fmt(r.Frz, 4)}** (h hasta 10 m, ecuación 4.2.3)`
@@ -158,7 +164,7 @@
     B.push({ t: 'subtitulo', texto: p.titulo || 'Nave industrial' });
     B.push({ t: 'tabla', clase: 'datos', cab: null, filas: [
       ['Norma', V.NORMA],
-      ['Estructura', `Construcción cerrada de planta rectangular, techo a ${geo.techo === '2 aguas' ? 'dos aguas' : 'una agua'}`],
+      ['Estructura', `Construcción cerrada de planta rectangular, ${V.cerradas.ESPECIAL(geo) ? V.cerradas.NOMBRE_TECHO[geo.techo] : `techo a ${geo.techo === '2 aguas' ? 'dos aguas' : 'una agua'}`}`],
       ['Responsable', p.responsable || ''],
       ['Fecha', p.fecha || ''],
       ['Programa', `App de viento MDOC 2020, versión ${V.VERSION} (desarrollo: ISHERVEL)`],
@@ -173,8 +179,8 @@
       ['Ancho, normal a la cumbrera', `${fmt(geo.ancho, 2)} m`],
       ['Altura de alero h_{e}', `${fmt(geo.he, 3)} m`],
       ['Altura de cumbrera H', `${fmt(geo.H, 3)} m`],
-      ['Techo', geo.techo === '2 aguas' ? 'Dos aguas' : 'Una agua (muro 1 bajo, muro 3 alto)'],
-      ['Inclinación del techo', `${fmt(geo.gamma, 2)} °`],
+      ['Techo', geo.techo === '2 aguas' ? 'Dos aguas' : geo.techo === '1 agua' ? 'Una agua (muro 1 bajo, muro 3 alto)' : V.cerradas.NOMBRE_TECHO[geo.techo].replace(/^./, (c) => c.toUpperCase())],
+      ['Inclinación del techo', `${fmt(geo.gamma, 2)} grados` + (geo.gammaT ? `; cabeceras: ${fmt(geo.gammaT, 2)} grados` : '') + (geo.techo === 'extremos' ? `; extremo del muro 3: ${fmt(geo.gammaS, 2)} grados (B = ${fmt(geo.B, 2)} m y S = ${fmt(geo.S, 2)} m inclinados)` : '')],
       ['Áreas tributarias para K_{A} (m^{2})', `muro 1: ${fmt(p.areas.muro1, 1)}; muro 2: ${fmt(p.areas.muro2, 1)}; muro 3: ${fmt(p.areas.muro3, 1)}; muro 4: ${fmt(p.areas.muro4, 1)}; techo: ${fmt(p.areas.techo, 1)}`],
       ['Permeabilidad', describirPermeabilidad(p.permeabilidad)],
     ] });
@@ -183,6 +189,7 @@
 
     // 4. Estructura principal
     h1('Presiones de diseño en la estructura principal');
+    if (P.avisos && P.avisos.length) B.push({ t: 'lista', titulo: 'Avisos:', items: P.avisos });
     B.push({ t: 'p', texto: 'Inciso 4.3.5.1. Presión exterior p_{e} = C_{pe} K_{A} K_{L} q_{z} con K_{L} = 1; presión interior p_{i} = C_{pi} q_{z}; presión neta p_{z} = p_{e} - p_{i}. Los coeficientes vienen de las Tablas 4.3.2 (sotavento), 4.3.3 (muros laterales), 4.3.4 (techo), 4.3.5 (K_{A}) y 4.3.8 (C_{pi}).' });
     for (const d of P.direcciones) {
       B.push({ t: 'h2', texto: `Viento a ${d.theta} grados, contra el ${MURO[d.barlovento.muro].toLowerCase()}` });
@@ -197,6 +204,10 @@
       for (const l of d.laterales) for (const z of l.zonas) filas.push([`${MURO[l.muro]}, lateral`, `${fmt(z.desde, 2)} a ${fmt(z.hasta, 2)} m`, fmt(z.Cpe, 2), fmt(l.KA, 3), fmt(P.qh, 2), ...pz(z.pz)]);
       for (const z of d.techo.zonas) for (const c of [0, 1]) filas.push([`Techo, caso ${c + 1}`, `${fmt(z.desde, 2)} a ${fmt(z.hasta, 2)} m`, fmt(c ? z.caso2 : z.caso1, 2), fmt(d.techo.KA, 3), fmt(P.qh, 2), ...pz(z.pz[c])]);
       for (const cb of d.techo.cubiertas) {
+        if (cb.zonas) {
+          for (const z of cb.zonas) for (const c of [0, 1]) filas.push([`${cb.nombre}, caso ${c + 1}`, `${fmt(z.desde, 2)} a ${fmt(z.hasta, 2)} m (Tabla 4.3.4(b))`, fmt(c ? z.caso2 : z.caso1, 2), fmt(d.techo.KA, 3), fmt(P.qh, 2), ...pz(z.pz[c])]);
+          continue;
+        }
         for (const c of cb.caso1 === cb.caso2 ? [0] : [0, 1]) filas.push([`${cb.nombre}${cb.caso1 === cb.caso2 ? '' : ', caso ' + (c + 1)}`, cb.fuente, fmt(c ? cb.caso2 : cb.caso1, 3), fmt(d.techo.KA, 3), fmt(P.qh, 2), ...pz(cb.pz[c])]);
       }
       B.push({ t: 'tabla', cab, filas, numericas: 2 });

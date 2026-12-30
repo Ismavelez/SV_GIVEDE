@@ -62,6 +62,22 @@
   /** Presión neta en el techo en la posición y (a lo ancho), para el marco dado. */
   function presionTecho(d, geo, marco, y, caso, k) {
     const valor = (x) => x.pz[caso][k];
+    if (V.cerradas.ESPECIAL(geo)) {
+      // Techo especial: la cara se busca en la planta; con viento a 90° o 270° se promedia en el ancho tributario.
+      const C = V.cerradas;
+      if (d.theta === 0 || d.theta === 180) {
+        const s = d.theta === 0 ? y : geo.ancho - y;
+        return C.presionTechoEspecial(d.techo, C.caraEn(geo, marco.x, y), s, caso, k);
+      }
+      const n = 24;
+      let suma = 0;
+      for (let i = 0; i < n; i++) {
+        const x = marco.desde + ((i + 0.5) / n) * (marco.hasta - marco.desde);
+        const s = d.theta === 90 ? x : geo.largo - x;
+        suma += C.presionTechoEspecial(d.techo, C.caraEn(geo, x, y), s, caso, k);
+      }
+      return suma / n;
+    }
     if (d.theta === 0 || d.theta === 180) {
       const s = d.theta === 0 ? y : geo.ancho - y;
       if (d.techo.zonas.length) return enZona(d.techo.zonas, s, valor);
@@ -83,7 +99,27 @@
       else if (d.techo.cubiertas.length > 1) cortes.add(geo.ancho / 2);
     }
     if (geo.techo === '2 aguas') cortes.add(geo.ancho / 2);
+    if (geo.techo === 'extremos') { cortes.add(geo.Bh); cortes.add(geo.ancho - geo.Sh); }
     return [...cortes].filter((c) => c > 1e-9 && c < geo.ancho - 1e-9);
+  }
+
+  /** Puntos intermedios (y, z) del techo especial en el marco x: los quiebres entre el alero del muro 1 y el del muro 3. */
+  function perfilEspecial(geo, x) {
+    const W = geo.ancho, z = (y) => V.cerradas.alturaTechoEn(geo, x, y);
+    let ys;
+    if (geo.techo === 'extremos') ys = [geo.Bh, W - geo.Sh];
+    else {
+      const zr = z(W / 2);
+      const y1 = (zr - geo.he) / Math.tan((geo.gamma * Math.PI) / 180);
+      ys = [y1, W - y1];
+    }
+    const pts = [];
+    for (const y of ys) {
+      if (y <= 1e-6 || y >= W - 1e-6) continue;
+      if (pts.length && Math.abs(pts[pts.length - 1][0] - y) < 1e-6) continue;
+      pts.push([y, z(y)]);
+    }
+    return pts;
   }
 
   /**
@@ -108,7 +144,13 @@
       m.nudosBase = [b1.id, b3.id];
       m.barras = [];
       m.barras.push(barra(b1, a1, 'columna', im, 1).id);
-      if (geo.techo === '2 aguas') {
+      if (V.cerradas.ESPECIAL(geo)) {
+        // Perfil del techo en este marco: puntos donde cambia la pendiente (de cada cara del techo especial).
+        const perfil = perfilEspecial(geo, m.x);
+        let ant = a1;
+        for (const [y, z] of perfil) { const n = nudo(m.x, y, z); m.barras.push(barra(ant, n, 'trabe', im).id); ant = n; }
+        m.barras.push(barra(ant, a3, 'trabe', im).id);
+      } else if (geo.techo === '2 aguas') {
         const c = nudo(m.x, geo.ancho / 2, geo.H);
         m.barras.push(barra(a1, c, 'trabe', im).id, barra(c, a3, 'trabe', im).id);
       } else {
@@ -184,7 +226,14 @@
     const n = Math.max(1, Math.ceil(geo.largo / separacion - 1e-9));
     const s = geo.largo / n;
     const unaAgua = geo.techo === '1 agua';
-    const aguas = unaAgua ? Math.hypot(geo.ancho, geo.H - geo.he) : 2 * Math.hypot(geo.ancho / 2, geo.H - geo.he);
+    let aguas = unaAgua ? Math.hypot(geo.ancho, geo.H - geo.he) : 2 * Math.hypot(geo.ancho / 2, geo.H - geo.he);
+    if (V.cerradas.ESPECIAL(geo)) {
+      // Largo del perfil del techo en el marco central.
+      const G = geo.gamma === undefined || geo.href === undefined ? V.cerradas.geometria(geo) : geo;
+      const pts = [[0, G.he], ...perfilEspecial(G, G.largo / 2), [G.ancho, G.he]];
+      aguas = 0;
+      for (let i = 1; i < pts.length; i++) aguas += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    }
     return { separacion: s, muro1: geo.he * s, muro3: (unaAgua ? geo.H : geo.he) * s, techo: aguas * s };
   }
 
@@ -203,5 +252,5 @@
     return { Fy, Fz };
   }
 
-  V.marcos = { modelo, posiciones, resultantes, areasTributarias };
+  V.marcos = { modelo, posiciones, resultantes, areasTributarias, perfilEspecial };
 })(globalThis.Viento = globalThis.Viento || {});

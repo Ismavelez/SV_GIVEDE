@@ -79,13 +79,14 @@
    * Factor de respuesta de ráfaga de una estructura prismática vertical (Figura 4.4.2 a): zs = 0.6 H >= zmín.
    * @param {{b:number, H:number, categoria:1|2|3|4, VR:number, FT:number, n:number, zeta:number}} e
    */
-  function factorRafaga({ b, H, categoria, VR, FT, n, zeta }) {
+  function factorRafaga({ b, H, categoria, VR, FT, n, zeta, zs: zsDado }) {
     val.positivo('b', b);
     val.positivo('H', H);
     val.positivo('frecuencia', n);
     val.positivo('amortiguamiento', zeta);
     const { zmin } = T().tabla442[val.categoria(categoria)];
-    const zs = Math.max(0.6 * H, zmin);
+    // zs = 0.6 H (Figura 4.4.2 a) o el que da quien llama (Figura 4.4.2 b: masas concentradas, zs = h1 + h/2), nunca menor que zmín.
+    const zs = Math.max(zsDado ?? 0.6 * H, zmin);
     const Frzp = factorExposicionMedia(zs, categoria);
     const Vm = velocidadMedia({ VR, FT, z: zs, categoria });
     const Iv = indiceTurbulencia(zs, categoria);

@@ -172,6 +172,7 @@
       direcciones.push(dir);
     }
     if (g.obstruccion > 50 && g.obstruccion < 75) avisos.push(`Obstrucción de ${g.obstruccion} %: se interpola entre libre (50 %) y obstruido (75 %) (nota 5).`);
+    if (V.cerradas && V.cerradas.limitacionesEstatico) avisos.push(...V.cerradas.limitacionesEstatico({ tipo: 'aislado', H: geo.H, D: Math.min(geo.b, geo.d), gamma: geo.gamma, FT: viento.FT }));
     return { tipo: 'aislado', geometria: geo, qh, direcciones, avisos: [...new Set(avisos)], KL: factoresKL(geo) };
   }
 
@@ -186,9 +187,12 @@
     const a1 = 0.2 * Math.min(geo.b, geo.d);
     const filas = [];
     const invertido = geo.forma === 'invertido';
-    if (geo.gamma >= 10 && !invertido) {
-      filas.push({ caso: 1, KL: 1.5, areaMax: a1 * a1, franja: a1, donde: 'a menos de a1 del borde y de la cumbrera' });
-      filas.push({ caso: 2, KL: 2.0, areaMax: 0.25 * a1 * a1, franja: 0.5 * a1, donde: 'a menos de 0.5 a1 del borde y de la cumbrera' });
+    // Casos 1 y 2: en el borde con cualquier inclinación; la cumbrera cuenta solo con 10° o más.
+    // Nota 3 de la tabla: no aplican a techos invertidos.
+    if (!invertido) {
+      const donde = geo.gamma >= 10 ? ' del borde y de la cumbrera' : ' del borde';
+      filas.push({ caso: 1, KL: 1.5, areaMax: a1 * a1, franja: a1, donde: 'a menos de a1' + donde });
+      filas.push({ caso: 2, KL: 2.0, areaMax: 0.25 * a1 * a1, franja: 0.5 * a1, donde: 'a menos de 0.5 a1' + donde });
     }
     if (geo.gamma < 10) filas.push({ caso: 3, KL: 3.0, areaMax: 0.25 * a1 * a1, franja: 0.5 * a1, donde: 'a menos de 0.5 a1 de la esquina de barlovento' });
     return { a1, filas };
@@ -252,6 +256,7 @@
       direcciones.push(comoAislado(otra, g.obstruccion || 0));
     }
     const geo = { hc, Lc, ancho, hEdificio: hEd, gamma, hcH, hcLc, tipo: g.tipo, d: Lc, b: ancho, forma: '1 agua' };
+    if (V.cerradas && V.cerradas.limitacionesEstatico) avisos.push(...V.cerradas.limitacionesEstatico({ tipo: 'toldo', H: hc, D: Math.min(Lc, ancho), gamma, FT: viento.FT, claro: Lc }));
     return { tipo: 'toldo', geometria: geo, qh: qEd, direcciones, avisos, KL: factoresKL({ ...geo, gamma }) };
   }
 

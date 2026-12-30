@@ -74,9 +74,25 @@
 
     agregar(partesMuro(1, [[0, 0, 0], [L, 0, 0], [L, 0, he], [0, 0, he]], sX), 'Muro 1');
     agregar(partesMuro(3, [[0, W, 0], [0, W, h3], [L, W, h3], [L, W, 0]], sX), 'Muro 3');
-    const gable = (x) => (dosAguas ? [[x, 0, 0], [x, W, 0], [x, W, he], [x, W / 2, H], [x, 0, he]] : [[x, 0, 0], [x, W, 0], [x, W, H], [x, 0, he]]);
+    const C = V.cerradas;
+    const especial = C && C.ESPECIAL && C.ESPECIAL(g);
+    const gable = (x) => (especial ? C.cabeceraEspecial(g, x) : dosAguas ? [[x, 0, 0], [x, W, 0], [x, W, he], [x, W / 2, H], [x, 0, he]] : [[x, 0, 0], [x, W, 0], [x, W, H], [x, 0, he]]);
     agregar(partesMuro(2, gable(0), sY), 'Muro 2');
     agregar(partesMuro(4, gable(L), sY), 'Muro 4');
+
+    if (especial) {
+      // Techo especial: cada cara con su cubierta (CB, CS o CT); con zonas de la Tabla 4.3.4(b), en bandas a lo largo del viento.
+      const t = d.techo;
+      const coord = d.theta === 0 || d.theta === 180 ? sY : sX;
+      const enBandas = (poli, zonas) => bandas(poli, coord, zonas.map((z, i, arr) => ({ desde: z.desde, hasta: i === arr.length - 1 ? Infinity : z.hasta, valor: z.pz[caso][k] })));
+      for (const f of C.carasTecho(g)) {
+        if (t.zonas.length) { agregar(enBandas(f.poli, t.zonas), 'Techo'); continue; }
+        const cub = t.cubiertas.find((c) => c.caras.includes(f.cara)) || t.cubiertas[t.cubiertas.length - 1];
+        if (cub.zonas) agregar(enBandas(f.poli, cub.zonas), 'Techo');
+        else out.push({ poli: f.poli, valor: cub.pz[caso][k], superficie: 'Techo' });
+      }
+      return out;
+    }
 
     // Techo
     const aguas = dosAguas

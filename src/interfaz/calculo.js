@@ -55,6 +55,8 @@
     for (const id of ['msnm', 'tau']) $(id).readOnly = !(manual || porCoord);
     $('vr').readOnly = !(manual || grupoAmas);
     $('ft').readOnly = sitio !== 'expuesto';
+    const topoCalc = sitio === 'promontorio' || sitio === 'terraplen';
+    $('bloque-topo').hidden = !topoCalc;
     $('fila-vr200').hidden = !(manual && grupoAmas);
 
     const avisos = [];
@@ -107,14 +109,52 @@
       $('vr').value = VR;
     }
 
-    const FT = V.velocidad.factorTopografia(sitio, num('ft'));
-    if (sitio !== 'expuesto') $('ft').value = FT;
+    // Velocidad regional óptima (inciso 4.2.2.2): la VR de periodo fijo se conserva para recubrimientos, anclajes y
+    // elementos secundarios (el criterio óptimo solo aplica a la estructura principal; Comentarios del inciso 4.3.5.1).
+    const optima = $('criterio-vr').value === 'optima';
+    $('fila-vrfijo').hidden = !(optima && manual);
+    let VRfijo = null, Q = null;
+    if (optima) {
+      Q = V.velocidad.factorQ(grupo);
+      VRfijo = manual ? V.validar.positivo('VR de periodo de retorno fijo', num('vrfijo')) : VR;
+      let fuenteO;
+      if (porCoord) {
+        if (!mapa.sitio || !mapa.sitio.optima) throw new EntradaInvalida('mapa', 'cargando el mapa de velocidades óptimas…');
+        VR = mapa.sitio.optima.VR;
+        fuenteO = mapa.sitio.optima.fuenteVR;
+        if (!mapa.sitio.optima.completo) avisos.push('El punto está junto a la costa: algunos nodos del mapa de velocidades óptimas no tienen dato.');
+      } else if (manual) {
+        VR = V.validar.positivo('VR óptima', num('vr'));
+        fuenteO = `Velocidad regional óptima capturada por el usuario, Q = ${Q} (mapas de las Figuras 4.2.4 y 4.2.5)`;
+      } else {
+        const o = V.velocidad.velocidadOptimaCiudad(nombre, grupo);
+        VR = o.VR;
+        fuenteO = o.fuente;
+        $('vr').value = VR;
+      }
+      fuenteVR = `${fuenteO}. Para recubrimientos, anclajes y elementos secundarios se usa la VR de periodo fijo, ${fmt(VRfijo, 2)} km/h`;
+      avisos.push('Velocidad óptima: el MDOC la recomienda para estructuras que trabajan sobre todo a flexión (aerogeneradores, letreros elevados, chimeneas, edificios flexibles) y solo para la estructura principal (inciso 4.2.2.2).');
+    }
+
+    let FT, fuenteFT = `Tabla 4.2.3, sitio ${sitio}`, topo = null;
+    $('topo-resultado').textContent = '';
+    if (topoCalc) {
+      topo = V.velocidad.factorTopografiaExpuesto({ tipo: sitio, Ht: num('topo-Ht'), Lu: num('topo-Lu'), Xt: num('topo-Xt'), zt: num('topo-zt') });
+      FT = topo.FT;
+      fuenteFT = `Inciso 4.2.4, ${sitio === 'terraplen' ? 'terraplén' : 'promontorio'}, ec. ${topo.ecuacion}`;
+      $('topo-resultado').textContent = `Pendiente Ht/(2Lu) = ${fmt(topo.r, 3)}; L1 = ${fmt(topo.L1, 2)} m; L2 = ${fmt(topo.L2, 2)} m; ${topo.zona}; ecuación ${topo.ecuacion}: FT = ${fmt(FT, 3)}.`;
+      avisos.push(...topo.avisos);
+      $('ft').value = Math.round(FT * 1000) / 1000;
+    } else {
+      FT = V.velocidad.factorTopografia(sitio, num('ft'));
+      if (sitio !== 'expuesto') $('ft').value = FT;
+    }
     $('desc-categoria').textContent = V.datos.tabla421[Number($('categoria').value)];
 
     const fuenteMsnm = porCoord && mapa.msnmAuto ? 'mapa de altitud' : porCoord || manual ? 'capturada' : 'Tabla C.3';
     return {
-      entradas: { VR, msnm: num('msnm'), tau: num('tau'), categoria: Number($('categoria').value), he: num('he'), H: num('H'), FT },
-      Tr, fuenteVR, fuenteMsnm, sitio, avisos,
+      entradas: { VR, VRfijo, Q, msnm: num('msnm'), tau: num('tau'), categoria: Number($('categoria').value), he: num('he'), H: num('H'), FT },
+      Tr, fuenteVR, fuenteMsnm, sitio, avisos, fuenteFT, topo,
       lugar: {
         nombre: porCoord ? 'Sitio por coordenadas (mapas de isotacas y de altitud)' : manual ? 'Sitio capturado por el usuario' : nombre,
         lat: porCoord ? num('lat') : null, lon: porCoord ? num('lon') : null, grupo,
@@ -139,11 +179,11 @@
     $('error').hidden = true;
     $('avisos').replaceChildren();
     try {
-      const { entradas: e, Tr, fuenteVR, fuenteMsnm, sitio, avisos, lugar } = leer();
+      const { entradas: e, Tr, fuenteVR, fuenteMsnm, sitio, avisos, lugar, fuenteFT, topo } = leer();
       const r = V.calcularCadena(e);
       const filas = [
         ['VR', 'Velocidad regional', fmt(e.VR, 2), 'km/h', fuenteVR],
-        ['FT', 'Factor de topografía', fmt(e.FT, 3), '', `Tabla 4.2.3, sitio ${sitio}`],
+        ['FT', 'Factor de topografía', fmt(e.FT, 3), '', fuenteFT],
         ['h', 'Altura de referencia (he + H) / 2', fmt(r.href, 3), 'm', 'Figura 4.3.2'],
         ['Frz', 'Factor de exposición', fmt(r.Frz, 4), '', `Ec. ${r.href <= 10 ? '4.2.3 (h <= 10 m)' : '4.2.4'}, Tabla 4.2.2, categoría ${e.categoria}`],
         ['VD', 'Velocidad de diseño FT · Frz · VR', `${fmt(r.VD, 2)}  (${fmt(V.unidades.kmhAms(r.VD), 2)} m/s)`, 'km/h', 'Inciso 4.2'],
@@ -153,10 +193,10 @@
       ];
       for (const f of filas) cuerpo.append(fila(...f));
       $('resumen-calculo').textContent =
-        `qz = ${fmt(r.qz, 2)} Pa con VD = ${fmt(r.VD, 2)} km/h` + (Tr ? ` (periodo de retorno de ${Tr} años)` : '');
+        `qz = ${fmt(r.qz, 2)} Pa con VD = ${fmt(r.VD, 2)} km/h` + (e.Q ? ` (velocidad óptima, Q = ${e.Q})` : Tr ? ` (periodo de retorno de ${Tr} años)` : '');
       V.interfaz.ultimoViento = {
         entradas: e, resultado: r,
-        sitio: { ...lugar, Tr, fuenteVR, fuenteMsnm, topografia: sitio, avisos },
+        sitio: { ...lugar, Tr, fuenteVR, fuenteMsnm, topografia: sitio, avisos, topo },
       };
       document.dispatchEvent(new CustomEvent('viento-actualizado'));
       for (const a of avisos) {
@@ -190,7 +230,9 @@
     const lon = num('lon');
     const lat = num('lat');
     const Tr = trDelGrupo();
-    const clave = `${lon}|${lat}|${Tr}`;
+    const optima = $('criterio-vr').value === 'optima' && ($('grupo').value === 'A' || $('grupo').value === 'B');
+    const Qm = optima ? ($('grupo').value === 'A' ? 15 : 5) : 0;
+    const clave = `${lon}|${lat}|${Tr}|${Qm}`;
     const coordCambio = !mapa.clave.startsWith(`${lon}|${lat}|`);
     if (clave === mapa.clave && mapa.sitio) return calcular();
     mapa.clave = clave;
@@ -199,10 +241,11 @@
     mapa.error = null;
     calcular();
     try {
-      await Promise.all([V.mapas.cargar('msnm'), V.mapas.cargar(Tr), V.mapas.cargar(200)]);
+      await Promise.all([V.mapas.cargar('msnm'), V.mapas.cargar(Tr), V.mapas.cargar(200), ...(Qm ? [V.mapas.cargar(`Q${Qm}`)] : [])]);
       if (mapa.clave !== clave) return; // el usuario cambió el punto mientras cargaba
       const grupo = { 10: 'C', 50: 'B', 200: 'A' }[Tr];
       const s = V.mapas.sitioPorCoordenadas(lon, lat, grupo);
+      if (Qm) s.optima = V.mapas.optimaPorCoordenadas(lon, lat, Qm);
       const s200 = V.mapas.valor(200, lon, lat);
       s.VR200 = s200 ? s200.valor : NaN;
       mapa.sitio = s;
@@ -434,6 +477,7 @@
     $('tau').addEventListener('input', () => { mapa.tauAuto = false; });
     $('ciudad').addEventListener('change', () => actualizarSitioMapa('modo'));
     $('grupo').addEventListener('change', () => actualizarSitioMapa('grupo'));
+    $('criterio-vr').addEventListener('change', () => actualizarSitioMapa('grupo'));
     for (const id of ['ciudad', 'grupo']) $(id).addEventListener('change', () => dibujarMapa());
     $('mapa-sitio').addEventListener('click', () => { mapa.vista = 'sitio'; dibujarMapa(); });
     $('mapa-pais').addEventListener('click', () => { mapa.vista = 'pais'; dibujarMapa(); });

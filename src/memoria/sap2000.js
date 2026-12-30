@@ -24,6 +24,15 @@
     };
   }
 
+  /** Propiedades de un tubo circular de diámetro exterior d y espesor tw, en m. */
+  function propiedadesTubo({ d, tw }) {
+    const di = d - 2 * tw;
+    const A = (Math.PI / 4) * (d ** 2 - di ** 2);
+    const I = (Math.PI / 64) * (d ** 4 - di ** 4);
+    const Z = (d ** 3 - di ** 3) / 6;
+    return { A, J: 2 * I, I33: I, I22: I, AS2: A / 2, AS3: A / 2, S33: I / (d / 2), S22: I / (d / 2), Z33: Z, Z22: Z, R33: Math.sqrt(I / A), R22: Math.sqrt(I / A) };
+  }
+
   /** Secciones de arranque (perfiles IR comunes en naves); el usuario las cambia en SAP2000. */
   const SECCIONES = {
     COLUMNA: { d: 0.457, bf: 0.191, tf: 0.0145, tw: 0.009 },
@@ -44,7 +53,8 @@
    * @returns {string} contenido del archivo .s2k
    */
   function s2k(mod, op = {}) {
-    const secciones = { ...SECCIONES, ...(op.secciones || {}) };
+    const secciones = { ...SECCIONES, ...(mod.secciones || {}), ...(op.secciones || {}) };
+    const forma = (s) => (s.tipo === 'tubo' ? 'Pipe' : '"I/Wide Flange"');
     const L = [];
     const tabla = (nombre, filas) => {
       L.push(`TABLE:  "${nombre}"`);
@@ -57,7 +67,8 @@
 
     // Sin SteelCode: SAP2000 26 no reconoce los nombres de versiones anteriores y marca errores; se usa el de la instalación.
     tabla('PROGRAM CONTROL', [[['ProgramName', 'SAP2000'], ['Version', '26.3.0'], ['CurrUnits', '"KN, m, C"']]]);
-    tabla('ACTIVE DEGREES OF FREEDOM', [[['UX', 'No'], ['UY', 'Yes'], ['UZ', 'Yes'], ['RX', 'Yes'], ['RY', 'No'], ['RZ', 'No']]]);
+    const e3 = mod.espacial ? 'Yes' : 'No'; // modelos espaciales (chimeneas): los 6 grados de libertad
+    tabla('ACTIVE DEGREES OF FREEDOM', [[['UX', e3], ['UY', 'Yes'], ['UZ', 'Yes'], ['RX', 'Yes'], ['RY', e3], ['RZ', e3]]]);
     tabla('COORDINATE SYSTEMS', [[['Name', 'GLOBAL'], ['Type', 'Cartesian'], ['X', 0], ['Y', 0], ['Z', 0], ['AboutZ', 0], ['AboutY', 0], ['AboutX', 0]]]);
 
     tabla('MATERIAL PROPERTIES 01 - GENERAL', [[['Material', 'A992Fy50'], ['Type', 'Steel'], ['SymType', 'Isotropic'], ['TempDepend', 'No'], ['Color', 'Yellow']]]);
@@ -65,8 +76,9 @@
     tabla('MATERIAL PROPERTIES 03A - STEEL DATA', [[['Material', 'A992Fy50'], ['Fy', '344737.9'], ['Fu', '448159.3'], ['EffFy', '379211.6'], ['EffFu', '492975.2'], ['SSCurveOpt', 'Simple'], ['SSHysType', 'Kinematic'], ['CoupModType', '"Von Mises"'], ['SHard', '0.02'], ['SMax', '0.14'], ['SRup', '0.2'], ['FinalSlope', '-0.1']]]);
 
     tabla('FRAME SECTION PROPERTIES 01 - GENERAL', Object.entries(secciones).map(([nombre, s]) => {
-      const p = propiedadesI(s);
-      return [['SectionName', nombre], ['Material', 'A992Fy50'], ['Shape', '"I/Wide Flange"'], ['t3', n(s.d)], ['t2', n(s.bf)], ['tf', n(s.tf)], ['tw', n(s.tw)], ['t2b', n(s.bf)], ['tfb', n(s.tf)],
+      const p = s.tipo === 'tubo' ? propiedadesTubo(s) : propiedadesI(s);
+      const dims = s.tipo === 'tubo' ? [['t3', n(s.d)], ['tw', n(s.tw)]] : [['t3', n(s.d)], ['t2', n(s.bf)], ['tf', n(s.tf)], ['tw', n(s.tw)], ['t2b', n(s.bf)], ['tfb', n(s.tf)]];
+      return [['SectionName', nombre], ['Material', 'A992Fy50'], ['Shape', forma(s)], ...dims,
         ['Area', n(p.A)], ['TorsConst', n(p.J)], ['I33', n(p.I33)], ['I22', n(p.I22)], ['AS2', n(p.AS2)], ['AS3', n(p.AS3)],
         ['S33', n(p.S33)], ['S22', n(p.S22)], ['Z33', n(p.Z33)], ['Z22', n(p.Z22)], ['R33', n(p.R33)], ['R22', n(p.R22)]];
     }));
@@ -77,7 +89,8 @@
     tabla('JOINT RESTRAINT ASSIGNMENTS', mod.marcos.flatMap((m) => m.nudosBase).map((id) => [['Joint', id], ['U1', 'Yes'], ['U2', 'Yes'], ['U3', 'Yes'], ['R1', fijo ? 'Yes' : 'No'], ['R2', fijo ? 'Yes' : 'No'], ['R3', fijo ? 'Yes' : 'No']]));
 
     tabla('CONNECTIVITY - FRAME', mod.barras.map((b) => [['Frame', b.id], ['JointI', b.i], ['JointJ', b.j], ['IsCurved', 'No']]));
-    tabla('FRAME SECTION ASSIGNMENTS', mod.barras.map((b) => [['Frame', b.id], ['SectionType', '"I/Wide Flange"'], ['AutoSelect', 'N.A.'], ['AnalSect', b.tipo === 'columna' ? 'COLUMNA' : 'TRABE'], ['DesignSect', b.tipo === 'columna' ? 'COLUMNA' : 'TRABE'], ['MatProp', 'Default']]));
+    const secDe = (b) => b.seccion || (b.tipo === 'columna' ? 'COLUMNA' : 'TRABE');
+    tabla('FRAME SECTION ASSIGNMENTS', mod.barras.map((b) => [['Frame', b.id], ['SectionType', forma(secciones[secDe(b)])], ['AutoSelect', 'N.A.'], ['AnalSect', secDe(b)], ['DesignSect', secDe(b)], ['MatProp', 'Default']]));
 
     tabla('LOAD PATTERN DEFINITIONS', [
       [['LoadPat', 'DEAD'], ['DesignType', 'Dead'], ['SelfWtMult', '1']],
@@ -92,13 +105,18 @@
       ...mod.patrones.map((p) => [['Case', p.nombre], ['LoadType', '"Load pattern"'], ['LoadName', p.nombre], ['LoadSF', '1']]),
     ]);
 
-    tabla('FRAME LOADS - DISTRIBUTED', mod.cargas.map((c) => {
+    if (mod.cargas.length) tabla('FRAME LOADS - DISTRIBUTED', mod.cargas.map((c) => {
       const b = mod.barras[c.barra - 1];
       const I = mod.nudos[b.i - 1], J = mod.nudos[b.j - 1];
       const Lb = Math.hypot(J.x - I.x, J.y - I.y, J.z - I.z);
       return [['Frame', c.barra], ['LoadPat', c.patron], ['CoordSys', 'GLOBAL'], ['Type', 'Force'], ['Dir', c.dir], ['DistType', 'RelDist'],
         ['RelDistA', n(c.a)], ['RelDistB', n(c.b)], ['AbsDistA', n(c.a * Lb)], ['AbsDistB', n(c.b * Lb)], ['FOverLA', n(c.w)], ['FOverLB', n(c.w)]];
     }));
+
+    if (mod.cargasNudo && mod.cargasNudo.length) {
+      tabla('JOINT LOADS - FORCE', mod.cargasNudo.map((c) => [['Joint', c.nudo], ['LoadPat', c.patron], ['CoordSys', 'GLOBAL'],
+        ['F1', n(c.F1 || 0)], ['F2', n(c.F2 || 0)], ['F3', n(c.F3 || 0)], ['M1', n(c.M1 || 0)], ['M2', n(c.M2 || 0)], ['M3', n(c.M3 || 0)]]));
+    }
 
     L.push('END TABLE DATA');
     return L.join('\r\n') + '\r\n';
@@ -119,5 +137,5 @@
     return tablas;
   }
 
-  V.sap2000 = { s2k, leer, propiedadesI, SECCIONES };
+  V.sap2000 = { s2k, leer, propiedadesI, propiedadesTubo, SECCIONES };
 })(globalThis.Viento = globalThis.Viento || {});

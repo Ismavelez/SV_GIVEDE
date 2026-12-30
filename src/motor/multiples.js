@@ -98,6 +98,10 @@
             const z = d.barlovento.muro === muro ? t.zonas[0] : t.zonas[t.zonas.length - 1];
             arriba = [z.caso1, z.caso2];
           } else arriba = [t.zonas[0].caso1, t.zonas[0].caso2];
+        } else if (t.especial) {
+          const c = t.cubiertas.find((x) => x.caras.includes(muro === 1 ? 'L1' : 'L3')) || t.cubiertas[0];
+          const z = c.zonas ? c.zonas[0] : c;
+          arriba = [z.caso1, z.caso2];
         } else {
           const cb = t.cubiertas.find((c) => /\(CB\)/.test(c.nombre));
           const cs = t.cubiertas.find((c) => /\(CS\)/.test(c.nombre));
@@ -372,7 +376,8 @@
     }
     const Kr = factorKr(geo.hp, geo.href, Math.min(geo.largo, geo.ancho));
     const aleros = geo.vuelo ? alerosMultiples(geo, direcciones, qh, qEn) : [];
-    return { geometria: geo, qh, separacion: sep, tramos, direcciones, Kr, aleros, qEn };
+    const avisos = C().limitacionesEstatico({ tipo: 'multiples', H: geo.H, D: Math.min(geo.largo, geo.ancho), gamma: geo.gamma, FT: viento.FT });
+    return { geometria: geo, qh, separacion: sep, tramos, direcciones, Kr, aleros, qEn, avisos };
   }
 
   /** Aleros sobre los muros 1 y 3 de la nave de claros múltiples (arriba: la primera o la última agua). */
@@ -464,13 +469,45 @@
           plano.push({ desde: a, hasta: bb, cpe: [z.caso1 + add, z.caso2 + add] });
         }
       }
+      // Viento normal a las cumbreras (0° y 180°): el inciso 4.3.5.3 da los Cpe del techo con las Tablas 4.3.9 y 4.3.10;
+      // solo las zonas de KL se trazan como techo plano. Se toma la envolvente: las filas de techo plano (como el
+      // Sistema Viento) y, además, una fila por cada agua o cara con su Cpe de la Tabla 4.3.9 o 4.3.10.
+      const normal = dp.theta === 0 || dp.theta === 180;
+      const tramosTecho = normal ? dp.superficies.filter((s) => s.letra && s.tipo !== 'muro' && s.tipo !== 'cabecera' && s.zonas) : [];
       for (const ref of ['CBC1', 'CBA2', 'CBA1']) {
         techo.push(fila({ ref, a0, donde: ref === 'CBC1' ? 'esquinas de barlovento del techo' : 'franja junto al borde de barlovento del techo', Cpe: plano[0].cpe, qz: qh }));
       }
-      for (const z of plano) {
-        techo.push({ ...fila({ a0, donde: `de ${r2(z.desde)} a ${Number.isFinite(z.hasta) ? r2(z.hasta) : 'el final'} m`, Cpe: z.cpe, qz: qh }), desde: z.desde, hasta: z.hasta });
+      // Las mismas franjas con el Cpe de la primera agua (Tabla 4.3.9 o 4.3.10), si es más desfavorable que el de techo plano.
+      if (tramosTecho.length) {
+        // Agua de barlovento: la junto al muro 1 con viento a 0° y la junto al muro 3 con viento a 180°.
+        const tb = dp.theta === 0 ? tramosTecho[0] : tramosTecho[tramosTecho.length - 1];
+        const c = tb.zonas[0].cpe, p0 = plano[0].cpe;
+        if (Math.min(...c) < Math.min(...p0) - 1e-12 || Math.max(...c) > Math.max(...p0) + 1e-12) {
+          for (const ref of ['CBC1', 'CBA2', 'CBA1']) {
+            techo.push({ ...fila({ ref, a0, donde: `${ref === 'CBC1' ? 'esquinas de barlovento del techo' : 'franja junto al borde de barlovento del techo'}, con el Cpe de la zona ${tb.letra}`, Cpe: c, qz: qh }), tramo: tb.letra });
+          }
+        }
       }
-      supOut.push({ tipo: 'techo', muros: [], fuente: `Tabla 4.3.4(b) como techo plano, más ${extra.toFixed(2)} de 0 a 1h (inciso 4.3.5.3)`, filas: techo });
+      for (const z of plano) {
+        techo.push({ ...fila({ a0, donde: `de ${r2(z.desde)} a ${Number.isFinite(z.hasta) ? r2(z.hasta) : 'el final'} m (como techo plano)`, Cpe: z.cpe, qz: qh }), desde: z.desde, hasta: z.hasta });
+      }
+      // Una fila por grupo de aguas o caras consecutivas con la misma zona y el mismo Cpe.
+      const fuenteT = geo.forma === 'sierra' ? 'Tabla 4.3.10' : 'Tabla 4.3.9';
+      const gruposT = [];
+      for (const s of tramosTecho) {
+        const ult = gruposT[gruposT.length - 1];
+        const mismo = ult && ult.letra === s.letra && ult.cpe.length === s.zonas[0].cpe.length && ult.cpe.every((v, i) => Math.abs(v - s.zonas[0].cpe[i]) < 1e-12);
+        if (mismo) ult.nombres.push(s.nombre); else gruposT.push({ letra: s.letra, cpe: s.zonas[0].cpe, nombres: [s.nombre] });
+      }
+      for (const gT of gruposT) {
+        const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+        const txt = gT.nombres.length === 1 ? minus(gT.nombres[0]) : `${minus(gT.nombres[0])} a ${minus(gT.nombres[gT.nombres.length - 1])} (${gT.nombres.length} aguas o caras)`;
+        techo.push({ ...fila({ a0, donde: `${txt}, zona ${gT.letra} (${fuenteT})`, Cpe: gT.cpe, qz: qh }), tramo: gT.letra });
+      }
+      const fuenteTecho = normal
+        ? `Envolvente: Tabla 4.3.4(b) como techo plano, más ${extra.toFixed(2)} de 0 a 1h, y Cpe de cada agua con la ${geo.forma === 'sierra' ? 'Tabla 4.3.10' : 'Tabla 4.3.9'} (inciso 4.3.5.3); KL con el techo como plano`
+        : `Tabla 4.3.4(b) como techo plano, más ${extra.toFixed(2)} de 0 a 1h (inciso 4.3.5.3)`;
+      supOut.push({ tipo: 'techo', muros: [], fuente: fuenteTecho, filas: techo });
       const pi = {};
       for (const gr of grupos) pi[gr.clave] = dp.Cpi.map((c) => c * gr.Kra * qh);
       return { theta: dp.theta, d: dp.d, b: dp.b, a0, Cpi: dp.Cpi, fuenteCpi: dp.fuenteCpi, pi, superficies: supOut };

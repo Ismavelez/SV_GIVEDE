@@ -24,6 +24,8 @@
   .estado { font-weight:600; }
   .pasa { color:var(--ok); } .falla { color:var(--mal); } .pendiente { color:var(--pend); }
   code { background:#eef1f5; padding:1px 5px; border-radius:4px; }
+  #tr-acc select { min-width:170px; } #tr-acc input { min-width:76px; }
+  [hidden] { display:none !important; } /* hidden debe ganar a display:grid o flex de las clases */
   .rejilla { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:12px 20px; margin:12px 0 4px; }
   label { display:block; font-size:13px; color:var(--suave); margin-bottom:4px; }
   input, select { width:100%; font:inherit; padding:7px 9px; border:1px solid var(--linea); border-radius:6px; background:#fff; color:var(--tinta); }
@@ -44,7 +46,7 @@
   details { border:1px solid var(--linea); border-radius:8px; padding:8px 14px; margin-top:12px; }
   summary { cursor:pointer; font-weight:600; padding:4px 0; }
   h3 { font-size:14px; margin:18px 0 4px; color:var(--suave); font-weight:600; }
-  .lienzo-3d { margin:12px 0 6px; } #vista3d, #cm-lienzo, #ta-lienzo { width:100%; height:auto; border:1px solid var(--linea); border-radius:6px; cursor:grab; touch-action:none; display:block; background:#fff; }
+  .lienzo-3d { margin:12px 0 6px; } #vista3d, #cm-lienzo, #ta-lienzo, #lt-lienzo, #sl-lienzo, #ch-lienzo, #el-lienzo, #tr-lienzo, .lienzo3d { width:100%; height:auto; border:1px solid var(--linea); border-radius:6px; cursor:grab; touch-action:none; display:block; background:#fff; }
   .botones { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 4px; }
   .botones button { font:inherit; padding:9px 16px; border-radius:6px; border:1px solid var(--acento); background:var(--acento); color:#fff; cursor:pointer; }
   .botones button:disabled { opacity:.45; cursor:default; }
@@ -108,11 +110,13 @@
   .logo-principal img { display:block; height:48px; width:auto; }
   .logo-secundario { height:58px; width:auto; }
   .cabeza-titulo { flex:1 1 280px; }
-  .firma img { height:22px; width:auto; vertical-align:middle; opacity:.8; margin-right:4px; }
+  .firma img { height:34px; width:auto; vertical-align:middle; margin-right:6px; }
+  .cabeza-firma { margin:4px 0 0; font-size:13px; color:#4b5563; display:flex; align-items:center; gap:6px; }
+  .cabeza-firma img { height:26px; width:auto; }
   .logos-acerca img { width:auto; vertical-align:middle; margin-right:18px; }
-  @media (max-width: 720px) { .logo-principal img { height:36px; } .logo-secundario { height:40px; } }
+  @media (max-width: 720px) { .logo-principal img { height:36px; } .logo-secundario { height:40px; } .cabeza-firma img { height:22px; } }
   section[data-fuera-de-ruta] { display:none; }
-  .firma { text-align:center; font-size:12px; color:#8a93a3; margin:8px 0 24px; }
+  .firma { text-align:center; font-size:13px; color:#4b5563; margin:8px 0 24px; }
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231b5fa8%27/%3E%3Cpath d=%27M6 12h14a4 4 0 1 0-4-4M6 18h18a4 4 0 1 1-4 4M6 24h8%27 stroke=%27white%27 stroke-width=%272.4%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
 </head>
@@ -122,6 +126,7 @@
   <div class="cabeza-titulo">
     <h1><a href="#sitio">App de viento MDOC 2020</a></h1>
     <p id="version">Cálculo de cargas de viento con el MDOC CFE Diseño por Viento 2020</p>
+    <p class="cabeza-firma"><img src="assets/logos/ishervel.png" alt="ISHERVEL" height="26"> Desarrollo: <b>ISHERVEL</b></p>
   </div>
   <img src="assets/logos/givede.png" alt="GIVEDE, Grupo de Ingeniería de Viento y Efectos Dinámicos en Estructuras" class="logo-secundario" height="58">
   <div class="botones-chicos acciones">
@@ -170,7 +175,10 @@
             <option value="B" selected>B (Tr = 50 años)</option>
             <option value="C">C (Tr = 10 años)</option>
           </select></div>
+        <div><label for="criterio-vr">Criterio de la velocidad regional</label>
+          <select id="criterio-vr"><option value="fijo" selected>Periodo de retorno fijo (inciso 4.2.2.1)</option><option value="optima">Velocidad óptima: Q = 15 grupo A, Q = 5 grupo B (inciso 4.2.2.2)</option></select></div>
         <div><label for="vr">Velocidad regional VR (km/h)</label><input id="vr" type="number" step="0.1"></div>
+        <div id="fila-vrfijo" hidden><label for="vrfijo">VR de periodo de retorno fijo, para recubrimientos (km/h)</label><input id="vrfijo" type="number" step="0.1"></div>
         <div id="fila-vr200" hidden><label for="vr200">VR de 200 años del sitio (km/h)</label><input id="vr200" type="number" step="0.1"></div>
         <div><label for="msnm">Altitud (msnm)</label><input id="msnm" type="number" step="1"></div>
         <div><label for="tau">Temperatura τ (°C)</label><input id="tau" type="number" step="0.1"></div>
@@ -197,9 +205,21 @@
           <select id="topografia">
             <option value="protegido">Protegido (valles cerrados)</option>
             <option value="normal" selected>Normal (terreno plano)</option>
+            <option value="promontorio">Expuesto: promontorio (calcular FT, Figura 4.2.7(a))</option>
+            <option value="terraplen">Expuesto: terraplén (calcular FT, Figura 4.2.7(b))</option>
             <option value="expuesto">Expuesto (capturar FT)</option>
           </select></div>
         <div><label for="ft">Factor de topografía FT</label><input id="ft" type="number" step="0.01"></div>
+      </div>
+      <div id="bloque-topo" hidden>
+        <div class="rejilla">
+          <div><label for="topo-Ht">Altura del promontorio o terraplén Ht (m)</label><input id="topo-Ht" type="number" step="0.1" value="40"></div>
+          <div><label for="topo-Lu">Distancia Lu, de Ht/2 a la cresta (m)</label><input id="topo-Lu" type="number" step="0.1" value="200"></div>
+          <div><label for="topo-Xt">Distancia de la estructura a la cresta Xt (m)</label><input id="topo-Xt" type="number" step="0.1" value="0"></div>
+          <div><label for="topo-zt">Altura de referencia de la estructura zt (m)</label><input id="topo-zt" type="number" step="0.1" value="10"></div>
+        </div>
+        <p class="nota">Inciso 4.2.4. Ht se mide desde el inicio de la cuesta hasta la cresta; Lu, en barlovento, desde la altura Ht/2 hasta la cresta. Xt es negativa si la estructura está antes de la cresta (barlovento) y positiva si está después (sotavento). zt es la altura total de la estructura H o su altura de referencia h, sobre el nivel promedio del terreno. Si el promontorio está a más de 10 veces su elevación sobre el nivel del mar, puede ignorarse (Comentarios 4.2.4).</p>
+        <p class="nota" id="topo-resultado"></p>
       </div>
       <p class="nota" id="desc-categoria"></p>
     </form>
@@ -234,7 +254,11 @@
         <div><label for="largo">Largo, paralelo a la cumbrera (m)</label><input id="largo" type="number" step="0.01" value="60"></div>
         <div><label for="ancho">Ancho, normal a la cumbrera (m)</label><input id="ancho" type="number" step="0.01" value="30"></div>
         <div><label for="techo">Techo</label>
-          <select id="techo"><option value="2 aguas" selected>2 aguas</option><option value="1 agua">1 agua (muro 1 bajo, muro 3 alto)</option></select></div>
+          <select id="techo"><option value="2 aguas" selected>2 aguas</option><option value="1 agua">1 agua (muro 1 bajo, muro 3 alto)</option><option value="4 aguas">4 aguas</option><option value="extremos">Horizontal con extremos inclinados (inciso 4.3.5.2)</option><option value="4 extremos">Horizontal con cuatro extremos inclinados</option></select></div>
+        <div id="t-bloque-gamma" hidden><label for="t-gamma">Inclinación de los faldones largos γ (°)</label><input id="t-gamma" type="number" step="0.1" value="15"></div>
+        <div id="t-bloque-gammaT" hidden><label for="t-gammaT">Inclinación de las cabeceras γ' (°)</label><input id="t-gammaT" type="number" step="0.1" value="30"></div>
+        <div id="t-bloque-B" hidden><label for="t-B">Extremo inclinado del muro 1, B (m, medido sobre la pendiente)</label><input id="t-B" type="number" step="0.01" value="4"></div>
+        <div id="t-bloque-S" hidden><label for="t-S">Extremo inclinado del muro 3, S (m, medido sobre la pendiente)</label><input id="t-S" type="number" step="0.01" value="4"></div>
         <div><label for="alero">Vuelo de aleros en muros 1 y 3 (m)</label><input id="alero" type="number" step="0.05" min="0" value="0"></div>
         <div><label for="hp">Parapeto sobre la cubierta, hp (m)</label><input id="hp" type="number" step="0.05" min="0" value="0"></div>
       </div>
@@ -279,6 +303,7 @@
     </form>
     <div class="error" id="presiones-error" hidden></div>
     <p class="grande" id="presiones-resumen"></p>
+    <ul class="avisos" id="presiones-avisos"></ul>
     <div id="presiones-salida"></div>
     <div id="aleros-caja" hidden>
       <h3>Aleros</h3>
@@ -381,6 +406,7 @@
     </form>
     <div class="error" id="cm-error" hidden></div>
     <p class="grande" id="cm-resumen"></p>
+    <ul class="avisos" id="cm-avisos"></ul>
     <h3>Sección transversal</h3>
     <div class="rejilla">
       <div><label for="cm-theta">Dirección del viento</label>
@@ -389,6 +415,7 @@
       <div><label for="cm-caso">Techo</label><select id="cm-caso"><option value="0">Caso 1</option><option value="1">Caso 2</option></select></div>
     </div>
     <div class="lienzo-3d"><canvas id="cm-lienzo" width="960" height="360"></canvas></div>
+    <div class="lienzo-3d"><canvas id="cm-3d" class="lienzo3d" width="960" height="520" aria-label="Vista 3D: arrastra para girar"></canvas></div>
     <p class="nota">Flechas: presión neta pz = pe − pi de la estructura principal (azul: empuje hacia la superficie; naranja: succión). Las letras son las de las Figuras 4.3.9 y 4.3.10. Con viento paralelo a las cumbreras se muestra la zona junto al muro de barlovento.</p>
     <div id="cm-salida"></div>
     <div id="cm-aleros-caja" hidden>
@@ -458,7 +485,7 @@
         <div><label for="to-ancho">Ancho a lo largo del muro (m)</label><input id="to-ancho" type="number" step="0.01" value="10"></div>
         <div><label for="to-hed">Altura de referencia del edificio h (m)</label><input id="to-hed" type="number" step="0.01" value="9"></div>
       </div>
-      <p class="nota">Obstrucción: hasta 50 % es "libre debajo", desde 75 % "obstruido debajo"; en medio se interpola (nota 5 de las Tablas 4.3.12 a 4.3.14). Toldo: inclinación de 10° o menos; Lc se mide perpendicular al muro.</p>
+      <p class="nota">Obstrucción: hasta 50 % es "libre debajo", desde 75 % "obstruido debajo"; en medio se interpola (nota 5 de las Tablas 4.3.12 a 4.3.14). Toldo: inclinación de 10° o menos; Lc se mide perpendicular al muro. Orientación (Figura 4.3.14): 0° es el viento normal al muro del edificio. Con muro en un lado, el viento a 90° entra por el lado abierto y el muro queda del otro lado (sotavento). Con muros en dos lados, el viento a 270° pega directo en el muro lateral.</p>
     </form>
     <div class="error error-sitio" hidden></div>
     <div class="error" id="ta-error" hidden></div>
@@ -470,6 +497,7 @@
       <div><label for="ta-caso">Caso</label><select id="ta-caso"></select></div>
     </div>
     <div class="lienzo-3d"><canvas id="ta-lienzo" width="960" height="360"></canvas></div>
+    <div class="lienzo-3d"><canvas id="ta-3d" class="lienzo3d" width="960" height="520" aria-label="Vista 3D: arrastra para girar"></canvas></div>
     <div id="ta-salida"></div>
     <h3>Recubrimientos y sus soportes (Tabla 4.3.15)</h3>
     <p class="nota" id="ta-kl-nota"></p>
@@ -492,6 +520,302 @@
       <button type="button" id="ta-excel">Tablas en Excel (.xlsx)</button>
     </div>
     <p class="nota">El archivo de SAP2000 es para techos aislados: marcos con dos columnas en los bordes y la trabe quebrada en la cumbrera o el valle. Para toldos, las presiones van en la memoria y en Excel.</p>
+  </section>
+
+  <section data-ruta="letreros/presiones" id="seccion-letreros">
+    <h2>Letreros y muros aislados</h2>
+    <p class="nota">MDOC 2020, inciso 4.3.5.8 (Tablas 4.3.18(a) a 4.3.18(d), Figuras 4.3.16 y 4.3.17). Presión neta pn = Cpn · KP · qz, con KP = 1 - (1 - φ)² y qz a la altura total H. La resultante es normal a la cara; se aplica a H - h/2 (letrero) o H/2 (muro). Usa el sitio del menú.</p>
+    <form id="form-lt" onsubmit="return false">
+      <div class="rejilla">
+        <div><label for="lt-tipo">Estructura</label>
+          <select id="lt-tipo"><option value="letrero" selected>Letrero aislado (Figura 4.3.16(a))</option><option value="muro">Muro aislado o barda (Figura 4.3.16(b))</option></select></div>
+        <div><label for="lt-b">Largo b (m)</label><input id="lt-b" type="number" step="0.01" value="12"></div>
+        <div id="lt-bloque-h"><label for="lt-h">Altura del letrero h (m)</label><input id="lt-h" type="number" step="0.01" value="4"></div>
+        <div><label for="lt-H">Altura total H (m)</label><input id="lt-H" type="number" step="0.01" value="10"></div>
+        <div><label for="lt-phi">Relación de solidez φ (1 = cara llena)</label><input id="lt-phi" type="number" step="0.01" min="0.01" max="1" value="1"></div>
+        <div><label for="lt-T">Periodo fundamental (s, opcional)</label><input id="lt-T" type="number" step="0.01" min="0" placeholder="para revisar si es Tipo 1"></div>
+        <div><label for="lt-sep">Separación de postes (m)</label><input id="lt-sep" type="number" step="0.1" value="4"></div>
+      </div>
+      <div class="rejilla">
+        <div><label class="casilla"><input id="lt-esquina" type="checkbox"> Forma una esquina que se extiende más de 1h (nota de la Tabla 4.3.18(c))</label></div>
+        <div><label class="casilla"><input id="lt-adyacente" type="checkbox"> Junto a una construcción más larga que 2h (reducción de los Comentarios)</label></div>
+      </div>
+      <p class="nota">Si h/H es mayor que 0.7 el letrero se trata como muro. b/h menor que 0.5 queda fuera de las tablas; la app hace lo mismo que el Sistema Viento y lo avisa.</p>
+    </form>
+    <div class="error error-sitio" hidden></div>
+    <div class="error" id="lt-error" hidden></div>
+    <p class="nota" id="lt-geo"></p>
+    <ul class="avisos" id="lt-avisos"></ul>
+    <p class="grande" id="lt-resumen"></p>
+    <div class="rejilla">
+      <div><label for="lt-theta">Dirección del viento</label><select id="lt-theta"></select></div>
+      <div><label for="lt-caso">Caso</label><select id="lt-caso"></select></div>
+    </div>
+    <div class="lienzo-3d"><canvas id="lt-lienzo" width="960" height="360"></canvas></div>
+    <div class="lienzo-3d"><canvas id="lt-3d" class="lienzo3d" width="960" height="520" aria-label="Vista 3D: arrastra para girar"></canvas></div>
+    <div id="lt-salida"></div>
+  </section>
+
+  <section data-ruta="letreros/presentacion">
+    <h2>Letreros y muros: memoria, Excel y SAP2000</h2>
+    <div class="error" id="lt-pres-aviso" hidden>Primero completa sin errores el sitio y la geometría.</div>
+    <div class="rejilla">
+      <div><label for="lt-titulo">Nombre del proyecto</label><input id="lt-titulo" type="text" value="Letrero"></div>
+      <div><label for="lt-responsable">Responsable</label><input id="lt-responsable" type="text" placeholder="Nombre y cédula profesional"></div>
+    </div>
+    <p class="nota" id="lt-marcos-resumen"></p>
+    <div class="botones">
+      <button type="button" id="lt-pdf">Memoria para imprimir o PDF</button>
+      <button type="button" id="lt-word">Memoria en Word</button>
+      <button type="button" id="lt-sap">Archivo para SAP2000 (.s2k)</button>
+      <button type="button" id="lt-excel">Tablas en Excel (.xlsx)</button>
+    </div>
+    <p class="nota">El archivo de SAP2000 trae los postes en voladizo con la presión de cada dirección por su ancho tributario: W0, W45 y W315 (viento oblicuo desde cada borde), W90 y W270 con sus dos casos. Con viento por la cara de atrás las cargas cambian de signo.</p>
+  </section>
+
+  <section data-ruta="silos/presiones" id="seccion-silos">
+    <h2>Silos y tanques cilíndricos</h2>
+    <p class="nota">MDOC 2020, inciso 4.3.5.9 (Figuras 4.3.18(a) y (b), Tabla 4.3.19). Paredes: pe = Cpe · qz(z) con Cpe = Ks · Cpc según el ángulo β; techo: zonas A y B con KA y KL; fuerza de arrastre global Fa = 0.63 b he qz(h). Usa el sitio del menú.</p>
+    <form id="form-sl" onsubmit="return false">
+      <div class="rejilla">
+        <div><label for="sl-b">Diámetro b (m)</label><input id="sl-b" type="number" step="0.01" value="10"></div>
+        <div><label for="sl-he">Altura de los muros he (m)</label><input id="sl-he" type="number" step="0.01" value="20"></div>
+        <div><label for="sl-techo">Techo</label>
+          <select id="sl-techo"><option value="cerrado" selected>Con techo o tapa (cónico o plano)</option><option value="abierto">Sin techo (abierto arriba)</option></select></div>
+        <div id="sl-bloque-gamma"><label for="sl-gamma">Inclinación del techo γ (grados, de 0 a 30)</label><input id="sl-gamma" type="number" step="0.1" min="0" max="30" value="20"></div>
+        <div><label for="sl-elev">Altura del fondo sobre el terreno (m; 0 si está desplantado)</label><input id="sl-elev" type="number" step="0.01" min="0" value="0"></div>
+        <div id="sl-bloque-area"><label for="sl-area">Área tributaria para KA del techo (m², vacío = techo completo)</label><input id="sl-area" type="number" step="0.1" min="0" placeholder="techo completo"></div>
+        <div id="sl-bloque-cpi"><label for="sl-cpi">Presión interior (techo cerrado)</label>
+          <select id="sl-cpi"><option value="sellado" selected>Sellado: Cpi = -0.2 o 0 (Tabla 4.3.8(a))</option><option value="capturar">Con aberturas en el techo: capturar Cpi (inciso 4.3.5.1.2)</option></select></div>
+        <div id="sl-bloque-cpiv" hidden><label for="sl-cpiv">Valores de Cpi (separados por coma)</label><input id="sl-cpiv" type="text" value="-0.3, 0.2"></div>
+      </div>
+      <p class="nota">Válido para silos o tanques aislados (o separados más de 2b) con 0.25 &lt;= he/b &lt;= 4. Con techo de más de 30°, con aberturas en las paredes o con soportes más altos que el tanque, el MDOC pide túnel de viento o un experto para las presiones.</p>
+    </form>
+    <div class="error error-sitio" hidden></div>
+    <div class="error" id="sl-error" hidden></div>
+    <p class="nota" id="sl-geo"></p>
+    <ul class="avisos" id="sl-avisos"></ul>
+    <p class="grande" id="sl-resumen"></p>
+    <div class="lienzo-3d"><canvas id="sl-lienzo" width="960" height="420"></canvas></div>
+    <div class="lienzo-3d"><canvas id="sl-3d" class="lienzo3d" width="960" height="520" aria-label="Vista 3D: arrastra para girar"></canvas></div>
+    <div id="sl-salida"></div>
+  </section>
+
+  <section data-ruta="silos/presentacion">
+    <h2>Silos y tanques: memoria y Excel</h2>
+    <div class="error" id="sl-pres-aviso" hidden>Primero completa sin errores el sitio y la geometría.</div>
+    <div class="rejilla">
+      <div><label for="sl-titulo">Nombre del proyecto</label><input id="sl-titulo" type="text" value="Silo"></div>
+      <div><label for="sl-responsable">Responsable</label><input id="sl-responsable" type="text" placeholder="Nombre y cédula profesional"></div>
+    </div>
+    <div class="botones">
+      <button type="button" id="sl-pdf">Memoria para imprimir o PDF</button>
+      <button type="button" id="sl-word">Memoria en Word</button>
+      <button type="button" id="sl-excel">Tablas en Excel (.xlsx)</button>
+    </div>
+    <p class="nota">Sin archivo de SAP2000: el inciso 4.3.5.9 da las presiones en la pared y el techo (para el cascarón) y la fuerza de arrastre global Fa (para la cimentación o los soportes). Para un tanque elevado sobre columnas, aplica Fa a media altura del tanque en tu modelo.</p>
+  </section>
+
+  <section data-ruta="chimeneas/presiones" id="seccion-chimeneas">
+    <h2>Chimeneas y estructuras de soporte</h2>
+    <p class="nota">MDOC 2020, inciso 4.3.5.11 (Tablas 4.3.22, 4.3.23 y A.4) y análisis dinámico del inciso 4.4 (4.4.4.2 para secciones circulares y 4.4.9 vórtices). pn = Kre · Ca · qz por tramos de altura; Feq = pn / (1 + 7 Iv) · FRR · área. Usa el sitio del menú.</p>
+    <form id="form-ch" onsubmit="return false">
+      <div class="rejilla">
+        <div><label for="ch-H">Altura total H (m)</label><input id="ch-H" type="number" step="0.01" value="60"></div>
+        <div><label for="ch-b">Diámetro o ancho promedio b (m)</label><input id="ch-b" type="number" step="0.01" value="4"></div>
+        <div><label for="ch-forma">Forma de la sección</label>
+          <select id="ch-forma">
+            <optgroup label="Redondas (Tabla 4.3.22)">
+              <option value="circular" selected>Circular</option><option value="elipseH">Elipse horizontal (b/d = 1/2)</option><option value="elipseV">Elipse vertical (b/d = 2)</option><option value="cuadradaRed">Cuadrada con esquinas redondeadas</option>
+            </optgroup>
+            <optgroup label="Aristas agudas (Tabla 4.3.23)">
+              <option value="cuadradaLado">Cuadrada, lado al viento</option><option value="cuadradaVertice">Cuadrada, vértice al viento</option>
+              <option value="trianguloVertice">Triángulo equilátero, vértice al viento</option><option value="trianguloLado">Triángulo equilátero, lado al viento</option><option value="trianguloRect">Triángulo rectángulo</option>
+              <option value="pentagonoVertice">Pentágono, vértice al viento</option><option value="pentagonoLado">Pentágono, lado al viento</option>
+              <option value="hexagonoLado">Hexágono, lado al viento</option><option value="hexagonoVertice">Hexágono, vértice al viento</option>
+              <option value="octagono">Octágono</option><option value="poligono12">Polígono de 12 lados</option><option value="poligono16">Polígono de 16 lados</option>
+            </optgroup>
+          </select></div>
+        <div id="ch-bloque-sup"><label for="ch-sup">Superficie (rugosidad hr, Tabla 4.3.22, nota 5)</label>
+          <select id="ch-sup"><option value="metalPintado">Metal pintado (30e-6 m)</option><option value="aceroGalv">Acero galvanizado (150e-6 m)</option><option value="aceroPoca">Acero con poca corrosión (2.5e-3 m)</option><option value="aceroMucha">Acero con mucha corrosión (15e-3 m)</option><option value="concretoLiso" selected>Concreto liso (60e-6 m)</option><option value="concretoRugoso">Concreto rugoso (1e-3 m)</option><option value="vidrio">Vidrio o plástico (1.5e-6 m)</option><option value="madera">Madera (2e-3 m)</option></select></div>
+        <div id="ch-bloque-acc"><label for="ch-acc">Accesorios (escaleras, tuberías)</label>
+          <select id="ch-acc"><option value="no" selected>No, o menores al 1% del diámetro</option><option value="si">Sí, más del 1% del diámetro: Ca = 1.2</option></select></div>
+        <div><label for="ch-dz">Altura de cada tramo (m)</label><input id="ch-dz" type="number" step="0.1" value="5"></div>
+      </div>
+      <h3>Datos dinámicos (las chimeneas son Tipo 2 y 3, inciso 4.1.4)</h3>
+      <div class="rejilla">
+        <div><label for="ch-din">Análisis dinámico</label><select id="ch-din"><option value="si" selected>Sí (FRR y vórtices)</option><option value="no">No: solo estático (para comparar)</option></select></div>
+        <div class="ch-dyn"><label for="ch-n1">Frecuencia del primer modo n1 (Hz)</label><input id="ch-n1" type="number" step="0.01" value="0.7"></div>
+        <div class="ch-dyn"><label for="ch-material">Tipo de estructura (Tabla 4.4.3)</label>
+          <select id="ch-material"><option value="concreto" selected>Chimenea o torre de concreto reforzado (0.010)</option><option value="aceroSin">Acero soldada sin recubrimientos ni aislamiento (0.002)</option><option value="aceroAisl">Acero soldada con aislamiento exterior (0.003)</option><option value="aceroTabique">Acero con recubrimiento interior de tabiques (0.011)</option><option value="aceroLanzado">Acero con recubrimiento de concreto lanzado (0.005)</option><option value="soporteConcreto">Soporte de aerogenerador de concreto (0.006)</option><option value="soporteAcero">Soporte de aerogenerador de acero (0.002)</option><option value="capturar">Capturar el amortiguamiento</option></select></div>
+        <div class="ch-dyn" id="ch-bloque-zeta" hidden><label for="ch-zeta">Amortiguamiento ζ</label><input id="ch-zeta" type="number" step="0.001" value="0.002"></div>
+        <div class="ch-dyn"><label for="ch-m">Masa por unidad de altura m (kg/m)</label><input id="ch-m" type="number" step="1" value="7500"></div>
+        <div class="ch-dyn"><label for="ch-lambda">Forma del primer modo, φ = (z/H)^λ</label><select id="ch-lambda"><option value="1">λ = 1.0</option><option value="1.5" selected>λ = 1.5 (voladizo típico)</option><option value="2">λ = 2.0</option></select></div>
+      </div>
+      <p class="nota">La masa se supone uniforme en la altura (me = m, ec. 4.4.51). El FRR usa la frecuencia en la dirección del viento y los vórtices la misma frecuencia en la dirección transversal (sección simétrica). Hasta 200 m de altura y periodo de 5 s.</p>
+    </form>
+    <div class="error error-sitio" hidden></div>
+    <div class="error" id="ch-error" hidden></div>
+    <p class="nota" id="ch-geo"></p>
+    <ul class="avisos" id="ch-avisos"></ul>
+    <p class="grande" id="ch-resumen"></p>
+    <div class="lienzo-3d"><canvas id="ch-lienzo" width="960" height="460"></canvas></div>
+    <div class="lienzo-3d"><canvas id="ch-3d" class="lienzo3d" width="960" height="520" aria-label="Vista 3D: arrastra para girar"></canvas></div>
+    <div id="ch-salida"></div>
+  </section>
+
+  <section data-ruta="chimeneas/presentacion">
+    <h2>Chimeneas: memoria, Excel y SAP2000</h2>
+    <div class="error" id="ch-pres-aviso" hidden>Primero completa sin errores el sitio y la geometría.</div>
+    <div class="rejilla">
+      <div><label for="ch-titulo">Nombre del proyecto</label><input id="ch-titulo" type="text" value="Chimenea"></div>
+      <div><label for="ch-responsable">Responsable</label><input id="ch-responsable" type="text" placeholder="Nombre y cédula profesional"></div>
+      <div><label for="ch-esp">Espesor del tubo de arranque para SAP2000 (mm)</label><input id="ch-esp" type="number" step="1" value="12"></div>
+    </div>
+    <div class="botones">
+      <button type="button" id="ch-pdf">Memoria para imprimir o PDF</button>
+      <button type="button" id="ch-word">Memoria en Word</button>
+      <button type="button" id="ch-excel">Tablas en Excel (.xlsx)</button>
+      <button type="button" id="ch-s2k">Modelo para SAP2000 (.s2k)</button>
+    </div>
+    <p class="nota">El .s2k es un voladizo empotrado con una barra por tramo: patrón W con la fuerza del viento en Y (Feq si hay análisis dinámico) y, si los vórtices no se desprecian, patrón VORT con la fuerza transversal Fw en X. La sección es un tubo de acero de arranque que cambias en SAP2000.</p>
+  </section>
+
+  <section data-ruta="elementos/calculo" id="seccion-elementos">
+    <h2>Elementos individuales, estructuras abiertas y banderas</h2>
+    <p class="nota">MDOC 2020, incisos 4.3.5.10 (elementos individuales y estructuras abiertas, Tablas A.1 a A.4, 4.3.20 y 4.3.21) y 4.3.5.14 (banderas). Usa el sitio del menú.</p>
+    <form id="form-el" onsubmit="return false">
+      <div class="rejilla">
+        <div><label for="el-tipo">Qué calcular</label>
+          <select id="el-tipo"><option value="elemento" selected>Elemento individual (perfil, tubo, barra)</option><option value="abierta">Estructura abierta (celosía o armadura en un plano)</option><option value="bandera">Bandera</option></select></div>
+      </div>
+      <div id="el-bloque-elemento" class="rejilla">
+        <div><label for="el-forma">Sección</label><select id="el-forma"></select></div>
+        <div><label for="el-b">Ancho b normal al viento (m)</label><input id="el-b" type="number" step="0.001" value="0.3"></div>
+        <div id="el-bloque-d" hidden><label for="el-d">Fondo d en la dirección del viento (m)</label><input id="el-d" type="number" step="0.001" value="0.2"></div>
+        <div><label for="el-le">Longitud Le (m)</label><input id="el-le" type="number" step="0.01" value="6"></div>
+        <div><label for="el-z">Altura del punto medio z (m)</label><input id="el-z" type="number" step="0.01" value="10"></div>
+        <div><label for="el-thetam">Ángulo θm entre el viento y el eje (grados; 90 = normal)</label><input id="el-thetam" type="number" step="1" min="1" max="90" value="90"></div>
+        <div id="el-bloque-perfil" hidden><label for="el-thperfil">Dirección θ del viento sobre el perfil (Tabla A.3)</label><select id="el-thperfil"><option value="0" selected>0°</option><option value="45">45°</option><option value="90">90°</option><option value="135">135°</option><option value="180">180°</option></select></div>
+        <div id="el-bloque-hr" hidden><label for="el-hr">Superficie (rugosidad hr)</label><select id="el-hr"><option value="0.00003" selected>Metal pintado</option><option value="0.00015">Acero galvanizado</option><option value="0.0025">Acero con poca corrosión</option><option value="0.015">Acero con mucha corrosión</option><option value="0.00006">Concreto liso</option><option value="0.001">Concreto rugoso</option><option value="0.0000015">Vidrio o plástico</option><option value="0.002">Madera</option></select></div>
+      </div>
+      <div id="el-bloque-abierta" class="rejilla" hidden>
+        <div><label for="ab-phi">Relación de solidez φ (área llena / área total)</label><input id="ab-phi" type="number" step="0.01" value="0.4"></div>
+        <div><label for="ab-miembros">Miembros</label><select id="ab-miembros"><option value="planos" selected>De lados planos (ángulos, placas)</option><option value="circular">Circulares (tubos)</option></select></div>
+        <div><label for="ab-b">Ancho b (m, Figura 4.3.19)</label><input id="ab-b" type="number" step="0.01" value="2"></div>
+        <div><label for="ab-lec">Longitud Lec (m)</label><input id="ab-lec" type="number" step="0.01" value="4"></div>
+        <div><label for="ab-zbase">Altura de la parte baja (m)</label><input id="ab-zbase" type="number" step="0.01" value="6"></div>
+        <div><label for="ab-n">Número de estructuras paralelas</label><input id="ab-n" type="number" step="1" min="1" value="1"></div>
+        <div id="ab-bloque-mult" class="rejilla" hidden>
+          <div><label for="ab-s">Separación s entre estructuras (m)</label><input id="ab-s" type="number" step="0.01" value="2"></div>
+          <div><label for="ab-theta">Dirección del viento</label><select id="ab-theta"><option value="0" selected>Normal al plano (0°, Tabla 4.3.20)</option><option value="45">A 45° (Tabla 4.3.21)</option></select></div>
+        </div>
+      </div>
+      <div id="el-bloque-bandera" class="rejilla" hidden>
+        <div><label for="bd-tipo">Bandera</label><select id="bd-tipo"><option value="libre" selected>Libre (con aleteo, ec. 4.3.38)</option><option value="fija">Fija (como letrero)</option></select></div>
+        <div><label for="bd-forma">Forma</label><select id="bd-forma"><option value="rectangular" selected>Rectangular (Aref = hb Lf)</option><option value="triangular">Triangular (Aref = 0.5 hb Lf)</option></select></div>
+        <div><label for="bd-hb">Altura de la bandera hb (m)</label><input id="bd-hb" type="number" step="0.01" value="2"></div>
+        <div><label for="bd-lf">Largo de la bandera Lf (m)</label><input id="bd-lf" type="number" step="0.01" value="3"></div>
+        <div><label for="bd-H">Altura total H (m, terreno a la parte alta)</label><input id="bd-H" type="number" step="0.01" value="12"></div>
+        <div id="bd-bloque-mf"><label for="bd-mf">Masa por unidad de área mf (kg/m²)</label><input id="bd-mf" type="number" step="0.01" value="0.25"></div>
+      </div>
+    </form>
+    <div class="error error-sitio" hidden></div>
+    <div class="error" id="el-error" hidden></div>
+    <ul class="avisos" id="el-avisos"></ul>
+    <p class="grande" id="el-resumen"></p>
+    <div class="lienzo-3d"><canvas id="el-lienzo" width="960" height="380"></canvas></div>
+    <div class="lienzo-3d"><canvas id="el-3d" class="lienzo3d" width="960" height="520" aria-label="Vista 3D: arrastra para girar"></canvas></div>
+    <div id="el-salida"></div>
+  </section>
+
+  <section data-ruta="elementos/presentacion">
+    <h2>Elementos y banderas: memoria y Excel</h2>
+    <div class="error" id="el-pres-aviso" hidden>Primero completa sin errores el sitio y los datos.</div>
+    <div class="rejilla">
+      <div><label for="el-titulo">Nombre del proyecto</label><input id="el-titulo" type="text" value="Elemento"></div>
+      <div><label for="el-responsable">Responsable</label><input id="el-responsable" type="text" placeholder="Nombre y cédula profesional"></div>
+    </div>
+    <div class="botones">
+      <button type="button" id="el-pdf">Memoria para imprimir o PDF</button>
+      <button type="button" id="el-word">Memoria en Word</button>
+      <button type="button" id="el-excel">Tablas en Excel (.xlsx)</button>
+    </div>
+  </section>
+
+  <section data-ruta="torres/calculo" id="seccion-torres">
+    <h2>Torres de celosía, torres de telecomunicaciones y anuncios espectaculares</h2>
+    <p class="nota">MDOC 2020, incisos 4.3.5.12 (torres de celosía, Tablas 4.3.24 a 4.3.26), 4.3.5.13 (accesorios y antenas, Tablas 4.3.27 y A.5 a A.8), 4.4.5 (análisis dinámico de torres) y, para el anuncio, 4.3.5.8 (letrero) con 4.3.5.11 (poste). Usa el sitio del menú.</p>
+    <form id="form-to" onsubmit="return false">
+      <div class="rejilla">
+        <div><label for="tr-tipo">Qué calcular</label>
+          <select id="tr-tipo"><option value="torre" selected>Torre de celosía o de telecomunicaciones</option><option value="anuncio">Anuncio espectacular (letrero sobre poste)</option></select></div>
+      </div>
+      <div id="tr-bloque-torre">
+        <div class="rejilla">
+          <div><label for="tr-H">Altura total H (m)</label><input id="tr-H" type="number" step="0.01" value="40"></div>
+          <div><label for="tr-b0">Ancho en la base b0 (m)</label><input id="tr-b0" type="number" step="0.001" value="4"></div>
+          <div><label for="tr-bH">Ancho en la punta bH (m)</label><input id="tr-bH" type="number" step="0.001" value="1.5"></div>
+          <div><label for="tr-n">Número de tramos (10 o más)</label><input id="tr-n" type="number" step="1" min="1" value="10"></div>
+          <div><label for="tr-seccion">Sección</label><select id="tr-seccion"><option value="cuadrada" selected>Cuadrada</option><option value="triangular">Triangular</option></select></div>
+          <div id="tr-bloque-direccion"><label for="tr-direccion">Viento</label><select id="tr-direccion"><option value="cara" selected>Sobre una cara</option><option value="esquina">Sobre una esquina</option></select></div>
+          <div><label for="tr-miembros">Miembros</label><select id="tr-miembros"><option value="planos" selected>De lados planos (ángulos, Tabla 4.3.24)</option><option value="circulares">Circulares (tubos, Tablas 4.3.25 y 4.3.26)</option></select></div>
+          <div id="tr-bloque-dm" hidden><label for="tr-dm">Diámetro de los miembros (m)</label><input id="tr-dm" type="number" step="0.001" value="0.1"></div>
+          <div><label for="tr-phi0">Solidez φ en la base</label><input id="tr-phi0" type="number" step="0.01" value="0.2"></div>
+          <div><label for="tr-phiH">Solidez φ en la punta</label><input id="tr-phiH" type="number" step="0.01" value="0.3"></div>
+          <div><label class="casilla"><input id="tr-din" type="checkbox" checked> Análisis dinámico (inciso 4.4.5; las torres son Tipo 2)</label></div>
+        </div>
+        <div id="tr-bloque-din" class="rejilla">
+          <div><label for="tr-n1">Frecuencia del 1er modo n1 (Hz)</label><input id="tr-n1" type="number" step="0.001" value="1.2"></div>
+          <div><label for="tr-zeta">Amortiguamiento estructural ζ (Tabla 4.4.3)</label><input id="tr-zeta" type="number" step="0.001" value="0.005"></div>
+          <div><label for="tr-masa">Masa total de la torre (kg)</label><input id="tr-masa" type="number" step="1" value="15000"></div>
+        </div>
+        <p class="nota">Ancho y solidez varían en línea recta de la base a la punta; la solidez es el área de los miembros de la cara frontal entre el área total de esa cara, en cada tramo. Para la masa generalizada se supone la masa por metro proporcional al ancho.</p>
+        <h3>Accesorios y antenas</h3>
+        <p class="nota">Ancho b: diámetro o ancho del accesorio (de la antena UHF, o el diámetro D1 de la de microondas). Longitud: largo del accesorio o altura de la antena UHF. Ángulo: θa del accesorio en la cara (Figura 4.3.21) o el de incidencia del viento sobre la antena de microondas (Figura A.3). Cau de las Tablas A.1 y A.2.</p>
+        <div class="desplazable"><table><thead><tr><th>Tipo</th><th>z (m)</th><th>Ancho b (m)</th><th>Longitud (m)</th><th>Cau</th><th>Ángulo (°)</th><th>Sección o tipo</th><th></th></tr></thead><tbody id="tr-acc"></tbody></table></div>
+        <div class="botones-chicos"><button type="button" id="tr-acc-agregar">Agregar accesorio o antena</button></div>
+      </div>
+      <div id="tr-bloque-anuncio" class="rejilla" hidden>
+        <div><label for="an-b">Largo del letrero b (m)</label><input id="an-b" type="number" step="0.01" value="12.9"></div>
+        <div><label for="an-h">Altura del letrero h (m)</label><input id="an-h" type="number" step="0.01" value="7.2"></div>
+        <div><label for="an-H">Altura total H, terreno a la parte alta (m)</label><input id="an-H" type="number" step="0.01" value="20"></div>
+        <div><label for="an-solidez">Relación de solidez del letrero φ</label><input id="an-solidez" type="number" step="0.01" value="1"></div>
+        <div><label for="an-forma">Sección del poste</label><select id="an-forma"></select></div>
+        <div><label for="an-D">Diámetro o ancho del poste D (m)</label><input id="an-D" type="number" step="0.001" value="1.2"></div>
+        <div><label for="an-hr">Superficie del poste (rugosidad hr)</label><select id="an-hr"><option value="0.00015" selected>Acero galvanizado</option><option value="0.00003">Metal pintado</option><option value="0.0025">Acero con poca corrosión</option><option value="0.00006">Concreto liso</option><option value="0.001">Concreto rugoso</option></select></div>
+        <div><label for="an-dz">Altura de los tramos del poste (m)</label><input id="an-dz" type="number" step="0.01" value="1"></div>
+        <div><label for="an-periodo">Periodo del anuncio (s), si lo conoces</label><input id="an-periodo" type="number" step="0.01" value="0.8"></div>
+        <div><label class="casilla"><input id="an-din" type="checkbox"> Análisis dinámico (inciso 4.4.4.1, masa concentrada, Figura 4.4.2 b)</label></div>
+        <div id="an-bloque-din" class="rejilla" hidden>
+          <div><label for="an-zeta">Amortiguamiento estructural ζ (Tabla 4.4.3)</label><input id="an-zeta" type="number" step="0.001" value="0.01"></div>
+          <p class="nota">La frecuencia es 1 / periodo; el periodo debe incluir la masa concentrada del letrero (inciso 4.3.5.11).</p>
+        </div>
+      </div>
+    </form>
+    <div class="error error-sitio" hidden></div>
+    <div class="error" id="tr-error" hidden></div>
+    <ul class="avisos" id="tr-avisos"></ul>
+    <p class="grande" id="tr-resumen"></p>
+    <div class="lienzo-3d"><canvas id="tr-lienzo" width="960" height="440"></canvas></div>
+    <div class="lienzo-3d"><canvas id="tr-3d" class="lienzo3d" width="960" height="520" aria-label="Vista 3D: arrastra para girar"></canvas></div>
+    <div id="tr-salida"></div>
+  </section>
+
+  <section data-ruta="torres/presentacion">
+    <h2>Torres y anuncios: memoria, Excel y SAP2000</h2>
+    <div class="error" id="tr-pres-aviso" hidden>Primero completa sin errores el sitio y los datos.</div>
+    <div class="rejilla">
+      <div><label for="tr-titulo">Nombre del proyecto</label><input id="tr-titulo" type="text" value="Torre"></div>
+      <div><label for="tr-responsable">Responsable</label><input id="tr-responsable" type="text" placeholder="Nombre y cédula profesional"></div>
+    </div>
+    <div class="botones">
+      <button type="button" id="tr-pdf">Memoria para imprimir o PDF</button>
+      <button type="button" id="tr-word">Memoria en Word</button>
+      <button type="button" id="tr-excel">Tablas en Excel (.xlsx)</button>
+      <button type="button" id="tr-s2k">Modelo para SAP2000 (.s2k)</button>
+    </div>
+    <p class="nota">Torre: modelo espacial de barras (patas, horizontales y cruces) con la fuerza de cada tramo repartida en los nudos de sus dos niveles y la de cada antena en su nivel; patrón W en +Y. Anuncio: poste empotrado con un nudo a la altura de la resultante del letrero; un patrón por dirección (W0, W45, W90C1, W90C2) con la torsión por excentricidad. Las secciones son tubos de arranque que cambias en SAP2000.</p>
   </section>
 
   <section id="seccion-edificio" data-ruta="edificio">
@@ -558,18 +882,24 @@
       <thead><tr><th>Caso</th><th>Qué prueba</th><th class="num">VD esperada (km/h)</th><th class="num">qz esperada (Pa)</th><th>Resultado</th></tr></thead>
       <tbody id="tabla-casos"></tbody>
     </table>
+    <h3>Estructuras de la etapa 6, edificio alto y SAP2000</h3>
+    <p>Cada valor de la app se calcula en este momento con el motor y se compara con el reporte del Sistema Viento, con el Ejemplo de aplicación 5 del MDOC o con las reacciones que dio SAP2000 26 al importar los archivos .s2k de la app. "Diferencia del SV" marca un valor en el que el Sistema Viento no sigue al MDOC; la razón está en la nota y en la bitácora.</p>
+    <div class="desplazable"><table>
+      <thead><tr><th>Qué se compara</th><th class="num">Referencia</th><th class="num">App</th><th>Resultado</th></tr></thead>
+      <tbody id="tabla-modulos"></tbody>
+    </table></div>
   </section>
   <section data-ruta="acerca">
     <h2>Acerca de</h2>
     <p>App de viento MDOC 2020: cálculo de cargas de viento con el Manual de Diseño de Obras Civiles de CFE, Diseño por Viento 2020. Funciona en el navegador, sin servidor ni instalación; los datos no salen de tu computadora.</p>
     <p class="logos-acerca"><img src="assets/logos/iingen-unam.png" alt="Instituto de Ingeniería, UNAM" height="56"> <img src="assets/logos/givede.png" alt="GIVEDE" height="70"></p>
     <p>Instituto de Ingeniería de la UNAM y GIVEDE, Grupo de Ingeniería de Viento y Efectos Dinámicos en Estructuras.</p>
-    <p><b>Desarrollo:</b> ISHERVEL (Ismael Hernández Vélez).</p>
+    <p class="logos-acerca"><img src="assets/logos/ishervel.png" alt="ISHERVEL" height="48"> <b>Desarrollo:</b> ISHERVEL (Ismael Hernández Vélez).</p>
     <p><b>Aviso de uso:</b> la app es una herramienta de apoyo. El ingeniero responsable revisa los datos de entrada y los resultados antes de usarlos en un diseño. La validación de cada módulo está en la pantalla Validación y en la memoria técnica del proyecto.</p>
     <p class="nota" id="acerca-version"></p>
   </section>
   <div id="pasos-pie" class="botones-chicos pasos-pie" hidden></div>
-  <p class="firma"><img src="assets/logos/ishervel.png" alt="" height="22"> Desarrollo: ISHERVEL · <span id="firma-version"></span></p>
+  <p class="firma"><img src="assets/logos/ishervel.png" alt="" height="34"> Desarrollo: <b>ISHERVEL</b> · <span id="firma-version"></span></p>
 </main>
 </div>
   <dialog id="dlg-edificio" aria-labelledby="dlg-edificio-titulo">
@@ -610,7 +940,13 @@
 <script src="src/motor/marcos.js"></script>
 <script src="src/motor/multiples.js"></script>
 <script src="src/motor/aislados.js"></script>
+<script src="src/motor/letreros.js"></script>
+<script src="src/motor/silos.js"></script>
   <script src="src/motor/dinamico.js"></script>
+  <script src="src/motor/chimeneas.js"></script>
+  <script src="src/motor/elementos.js"></script>
+  <script src="src/motor/torres.js"></script>
+  <script src="src/motor/anuncios.js"></script>
 <script src="src/motor/cadena.js"></script>
 <script src="src/memoria/zip.js"></script>
 <script src="src/memoria/memoria.js"></script>
@@ -619,9 +955,11 @@
 <script src="src/memoria/libros.js"></script>
 <script src="pruebas/comparar.js"></script>
 <script src="pruebas/casos-validacion.js"></script>
+<script src="pruebas/validacion-modulos.js"></script>
 <script src="src/interfaz/calculo.js"></script>
 <script src="src/interfaz/presiones.js"></script>
 <script src="src/interfaz/vista3d.js"></script>
+<script src="src/interfaz/escenas3d.js"></script>
 <script src="src/interfaz/presentacion.js"></script>
 <script src="src/interfaz/proyecto.js"></script>
 <script src="src/interfaz/simulacion.js"></script>
@@ -630,6 +968,11 @@
 <script src="src/interfaz/edificio.js"></script>
 <script src="src/interfaz/multiples.js"></script>
 <script src="src/interfaz/aislados.js"></script>
+<script src="src/interfaz/letreros.js"></script>
+<script src="src/interfaz/silos.js"></script>
+<script src="src/interfaz/chimeneas.js"></script>
+<script src="src/interfaz/elementos.js"></script>
+<script src="src/interfaz/torres.js"></script>
 <script src="src/interfaz/navegacion.js"></script>
 <script>
 (function () {
@@ -670,6 +1013,40 @@
     fila.append(td);
     cuerpo.append(fila);
   }
+  // Módulos de la etapa 6, edificio alto y SAP2000.
+  const cuerpoM = document.getElementById('tabla-modulos');
+  let grupoAnterior = '';
+  const decimales = (x) => (Math.abs(x) >= 100 ? 2 : Math.abs(x) >= 10 ? 3 : 4);
+  for (const f of V.evaluarValidacionModulos()) {
+    const clave = `${f.modulo} · ${f.caso}`;
+    if (clave !== grupoAnterior) {
+      grupoAnterior = clave;
+      const tr = document.createElement('tr');
+      const th = document.createElement('td');
+      th.colSpan = 4;
+      th.innerHTML = '<b></b> <span style="font-size:12px;color:var(--suave)"></span>';
+      th.querySelector('b').textContent = clave;
+      th.querySelector('span').textContent = `(${f.referencia}: ${f.reporte})`;
+      tr.append(th);
+      cuerpoM.append(tr);
+    }
+    const estado = f.estado === 'diferencia' ? 'pendiente' : f.estado;
+    cuenta[f.estado === 'diferencia' ? 'pendiente' : f.estado]++;
+    const tr = document.createElement('tr');
+    [f.que, fmt(f.ref, decimales(f.ref)), Number.isFinite(f.app) ? fmt(f.app, decimales(f.ref)) : '–'].forEach((t, i) => {
+      const td = document.createElement('td'); td.textContent = t; if (i) td.className = 'num'; tr.append(td);
+    });
+    const td = document.createElement('td');
+    const marca = document.createElement('div');
+    marca.className = `estado ${estado}`;
+    marca.textContent = { pasa: 'Pasa', falla: 'Falla', diferencia: 'Diferencia del SV' }[f.estado];
+    const nota = document.createElement('div');
+    nota.style.cssText = 'font-size:12px;color:var(--suave)';
+    nota.textContent = f.nota;
+    td.append(marca, nota);
+    tr.append(td);
+    cuerpoM.append(tr);
+  }
   document.getElementById('n-pasa').firstChild.textContent = cuenta.pasa;
   document.getElementById('n-falla').firstChild.textContent = cuenta.falla;
   document.getElementById('n-pend').firstChild.textContent = cuenta.pendiente;
@@ -680,6 +1057,11 @@
   V.interfaz.iniciarEdificio();
   V.interfaz.iniciarMultiples();
   V.interfaz.iniciarAislados();
+  V.interfaz.iniciarLetreros();
+  V.interfaz.iniciarSilos();
+  V.interfaz.iniciarChimeneas();
+  V.interfaz.iniciarElementos();
+  V.interfaz.iniciarTorres();
   V.interfaz.iniciarNavegacion();
   document.getElementById('acerca-version').textContent = `${V.NORMA} · versión ${V.VERSION}`;
 })();

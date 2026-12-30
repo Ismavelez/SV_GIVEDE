@@ -172,6 +172,7 @@
   function redibujar() {
     if (!ultimo) return;
     dibujar($('ta-lienzo'), ultimo.res, { theta: Number($('ta-theta').value), caso: Number($('ta-caso').value || 0) });
+    V.escenas3d.mostrar($('ta-3d'), V.escenas3d.aislado(ultimo.res, Number($('ta-caso').value || 0)));
   }
 
   // ───────────── Cálculo ─────────────
@@ -250,7 +251,7 @@
       responsable: $('ta-responsable').value.trim(),
       fecha: new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }),
       sitio: v.sitio, entradas: v.entradas, resultado: v.resultado,
-      res: ultimo.res, marcos: ultimo.modelo, figuras: figuras(), imagenSitio: await V.interfaz.figuraMapa(),
+      res: ultimo.res, marcos: ultimo.modelo, figuras: figuras(), figura3d: V.escenas3d.figura(V.escenas3d.aislado(ultimo.res, 0), 'Figura: vista 3D con la presión sobre cada superficie (azul: empuje; naranja: succión).'), imagenSitio: await V.interfaz.figuraMapa(),
     };
   }
 
@@ -287,6 +288,7 @@
     B.push({ t: 'p', texto: esToldo
       ? 'Inciso 4.3.5.6: p_{n} = C_{pn} K_{A} K_{L} q_{z} con K_{A} = 1 y K_{L} = 1 para la estructura; con viento normal al muro, q_{z} a la altura de referencia del edificio; en las otras direcciones el toldo se trata como techo aislado (inciso 4.3.5.5). Positiva empuja hacia abajo.'
       : 'Inciso 4.3.5.5: p_{n} = C_{pn} K_{A} K_{L} q_{z} con K_{A} = 1; C_{pn} es C_{pb} en la mitad de barlovento y C_{ps} en la de sotavento (Figura 4.3.12). Positiva empuja hacia abajo. Entre pendientes se interpola solo entre valores del mismo signo; si cambian de signo se interpola con cero y se conservan los dos resultados (nota 2). Los casos combinan el valor más negativo y el más positivo de cada mitad.' });
+    if (p.figura3d) B.push({ t: 'imagen', ...p.figura3d });
     for (const d of R.direcciones) {
       B.push({ t: 'h2', texto: `Viento a ${d.theta} grados` });
       const fig = p.figuras.find((f) => f.theta === d.theta);

@@ -84,6 +84,13 @@
       filaSuperficie(cuerpo, 'Techo, caso 2', `${fmt(z.desde)} a ${fmt(z.hasta)} m`, fmt(z.caso2), d.techo.KA, qh, z.pz[1], n);
     }
     for (const cub of d.techo.cubiertas) {
+      if (cub.zonas) {
+        for (const z of cub.zonas) {
+          filaSuperficie(cuerpo, `${cub.nombre}, caso 1`, `${fmt(z.desde)} a ${fmt(z.hasta)} m`, fmt(z.caso1), d.techo.KA, qh, z.pz[0], n);
+          filaSuperficie(cuerpo, `${cub.nombre}, caso 2`, `${fmt(z.desde)} a ${fmt(z.hasta)} m`, fmt(z.caso2), d.techo.KA, qh, z.pz[1], n);
+        }
+        continue;
+      }
       filaSuperficie(cuerpo, `${cub.nombre}, caso 1`, cub.fuente, fmt(cub.caso1), d.techo.KA, qh, cub.pz[0], n);
       if (cub.caso2 !== cub.caso1) filaSuperficie(cuerpo, `${cub.nombre}, caso 2`, cub.fuente, fmt(cub.caso2), d.techo.KA, qh, cub.pz[1], n);
     }
@@ -111,7 +118,7 @@
       d.sotavento.pz.forEach((v) => ver(v, `${NOMBRE_MURO[d.sotavento.muro]} en sotavento, viento a ${t}`));
       d.laterales.forEach((l) => l.zonas.forEach((z) => z.pz.forEach((v) => ver(v, `${NOMBRE_MURO[l.muro]} lateral, ${fmt(z.desde)} a ${fmt(z.hasta)} m, viento a ${t}`))));
       d.techo.zonas.forEach((z) => z.pz.flat().forEach((v) => ver(v, `techo, ${fmt(z.desde)} a ${fmt(z.hasta)} m, viento a ${t}`)));
-      d.techo.cubiertas.forEach((c) => c.pz.flat().forEach((v) => ver(v, `${c.nombre}, viento a ${t}`)));
+      d.techo.cubiertas.forEach((c) => (c.zonas || [c]).forEach((z) => z.pz.flat().forEach((v) => ver(v, `${c.nombre}, viento a ${t}`))));
     }
     return { maxE, maxS };
   }
@@ -258,6 +265,7 @@
     pintarAleros([]);
     $('presiones-error').hidden = true;
     $('presiones-resumen').textContent = '';
+    $('presiones-avisos').replaceChildren();
     const v = V.interfaz.ultimoViento;
     if (!v) {
       $('presiones-error').textContent = 'Primero corrige los datos de velocidad de diseño (arriba).';
@@ -267,17 +275,29 @@
     }
     try {
       const e = v.entradas;
-      const geo = { largo: num('largo'), ancho: num('ancho'), he: e.he, H: e.H, techo: $('techo').value, hp: num('hp') || 0 };
+      const geo = { largo: num('largo'), ancho: num('ancho'), he: e.he, H: e.H, techo: $('techo').value, hp: num('hp') || 0,
+        gammaT: num('t-gammaT'), gamma: num('t-gamma'), B: num('t-B'), S: num('t-S') };
+      const tt = geo.techo;
+      $('t-bloque-gammaT').hidden = !(tt === '4 aguas' || tt === '4 extremos');
+      $('t-bloque-gamma').hidden = tt !== '4 extremos';
+      $('t-bloque-B').hidden = tt !== 'extremos';
+      $('t-bloque-S').hidden = tt !== 'extremos';
       const viento = { VR: e.VR, FT: e.FT, G: v.resultado.G, categoria: e.categoria };
       const perm = permeabilidad();
       areasAutomaticas(geo);
       const areas = { muro1: num('a-muro1'), muro2: num('a-muro2'), muro3: num('a-muro3'), muro4: num('a-muro4'), techo: num('a-techo') };
       const res = V.cerradas.presionesEstructuraPrincipal(geo, viento, areas, perm);
-      $('pendiente').textContent = `Inclinación del techo γ = ${fmt(res.geometria.gamma)}°; altura de referencia h = ${fmt(res.geometria.href, 3)} m; qz(h) = ${fmt(res.qh)} Pa.`;
+      const gg = res.geometria;
+      $('pendiente').textContent = `Inclinación del techo γ = ${fmt(gg.gamma)}°` + (gg.gammaT ? `; cabeceras γ' = ${fmt(gg.gammaT)}°` : '') + (gg.techo === 'extremos' ? `; extremo del muro 3: ${fmt(gg.gammaS)}°` : '') + `; altura de referencia h = ${fmt(gg.href, 3)} m; qz(h) = ${fmt(res.qh)} Pa.`;
       const { maxE, maxS } = extremos(res);
       $('presiones-resumen').textContent = `Máximo empuje: ${fmt(maxE.v)} Pa (${maxE.donde}). Máxima succión: ${fmt(maxS.v)} Pa (${maxS.donde}).`;
+      for (const a of res.avisos || []) {
+        const li = document.createElement('li');
+        li.textContent = a;
+        $('presiones-avisos').append(li);
+      }
       for (const d of res.direcciones) salida.append(tablaDireccion(d, res.qh));
-      const elementos = calcularElementos(geo, viento, perm);
+      const elementos = calcularElementos(geo, e.VRfijo ? { ...viento, VR: e.VRfijo } : viento, perm); // con velocidad óptima, VR fija (Comentarios 4.3.5.1)
       const vuelo = num('alero') || 0;
       const aleros = V.multiples.alerosNave(res, vuelo);
       pintarAleros(aleros);
